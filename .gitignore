@@ -1,0 +1,18 @@
+# окружение и сборка
+.venv/
+dist/
+dist_new/
+build/
+build_prot/
+*.spec.bak
+
+# скачивается build.bat
+bin/ffmpeg.exe
+bin/ffprobe.exe
+
+# кэш и мусор
+__pycache__/
+*.pyc
+*.log
+.claude/
+Thumbs.db

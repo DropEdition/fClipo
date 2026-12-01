@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fClipo</title>
+<meta http-equiv="Cache-Control" content="no-cache">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('fc_theme') || 'modern'; const u = JSON.parse(localStorage.getItem('fc_ui') || '{}'); window.__UI = u; ['corners', 'motion', 'glow', 'labels'].forEach(k => { if (u[k]) document.documentElement.dataset[k] = u[k]; }); } catch (e) { }</script>
+<script>window.__V = Date.now(); document.write('<link rel="stylesheet" href="styles.css?v=' + __V + '">');</script>
+</head>
+<body>
+<div class="titlebar" id="titlebar">
+  <div class="tb-l pywebview-drag-region"><img class="pywebview-drag-region" src="logo.png" alt="" draggable="false"><span class="pywebview-drag-region">fClipo</span><i class="pywebview-drag-region" id="tbpage"></i></div>
+  <div class="tb-r"><button class="tb-btn" id="tbmin" title="Свернуть"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  <button class="tb-btn" id="tbmax" title="Развернуть"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  <button class="tb-btn close" id="tbclose" title="Закрыть"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
+</div>
+<div class="grip gr-r" data-g="r"></div><div class="grip gr-b" data-g="b"></div><div class="grip gr-rb" data-g="rb"></div>
+<div id="app">
+  <aside class="side">
+    <div class="brand"><img src="logo.png" alt=""><div><b>f<span>Clipo</span></b><small>Stream → Shorts</small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="sysbtn" id="sysbtn"><i class="dot" id="sysdot"></i><span>Статус</span><div class="sys" id="sys"></div></div>
+      <div class="ver" id="ver"></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<button class="fab" id="fab" title="ИИ-помощник" data-tour="fab"></button>
+<div class="chat closed" id="chat"></div>
+<div class="toasts" id="toasts"></div>
+<script>['icons.js', 'mock.js', 'app.js', 'studio.js'].forEach(s => document.write('<script src="' + s + '?v=' + __V + '"><\/script>'));</script>
+</body>
+</html>
