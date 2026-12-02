@@ -9,7 +9,7 @@ if os.path.isdir("bin"):
 binaries = []
 hidden = ["webview", "clr_loader", "pythonnet"]
 
-for pkg in ("webview", "yt_dlp", "faster_whisper", "ctranslate2", "av", "tokenizers", "onnxruntime", "curl_cffi"):
+for pkg in ("webview", "yt_dlp", "faster_whisper", "ctranslate2", "av", "tokenizers", "onnxruntime", "curl_cffi", "cv2"):
     try:
         d, b, h = collect_all(pkg)
         datas += d

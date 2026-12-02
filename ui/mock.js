@@ -87,5 +87,6 @@
       return { ok: true, source: { kind: 'clips', site: 'twitch', channel: 'streamer' }, candidates: c, picked: c.filter((_, i) => [0, 1, 2, 4, 8].includes(i)).map(x => x.id).slice(0, o.count || 5), engine: 'ai', note: 'Найдено 31, без повторов 12' };
     },
     autoclip_run: async () => 'j9', autoclip_history_clear: async () => true,
+    detect_cam: async () => ({ ok: true, cam: { x: 0.7344, y: 0.6481, w: 0.2547, h: 0.3241 } }),
   };
 })();

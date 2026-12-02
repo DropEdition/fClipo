@@ -734,6 +734,19 @@ class Api:
     def probe(self, path):
         return ff.probe(path)
 
+    def detect_cam(self, pid, start=None, end=None):
+        """«Игра + вебка»: find the webcam box in the project video (whole video or [start, end])."""
+        from core import camdetect
+        p = projects.get(pid)
+        if not camdetect.available():
+            return {"ok": False, "error": "Модуль распознавания лиц не установлен (opencv)."}
+        try:
+            r = camdetect.detect(p["source"], start or 0, end, p.get("info"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("Поиск вебки: %s", e)
+            return {"ok": False, "error": str(e)[:200]}
+        return {"ok": bool(r.get("cam")), "cam": r.get("cam"), "error": r.get("reason"), "fullcam": r.get("fullcam", False)}
+
     def slice_preview(self, duration, opts):
         return slicer.plan(float(duration), opts, None)
 

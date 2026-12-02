@@ -625,7 +625,9 @@ function tabFrame() {
     `<p class="hint">Видео по центру, сверху и снизу — размытая копия. Хорошо для любых стримов.</p>`;
   if (L.mode === 'crop') o.innerHTML = sl('crop_x', 'Сдвиг по горизонтали', 0, 1, 0.01, L.crop_x ?? 0.5, v => Math.round(v * 100) + '%') +
     sl('zoom', 'Приближение', 1, 2, 0.01, L.zoom || 1, v => (+v).toFixed(2) + '×');
-  if (L.mode === 'split') o.innerHTML = `<p class="hint">Перетащите рамки <b style="color:#fff">ИГРА</b> и <b style="color:#3B82F6">ВЕБКА</b> на видео слева. Уголок — изменить размер.</p>` +
+  if (L.mode === 'split') o.innerHTML = `<button class="btn pri" id="fcam">${ic('target', 15)}Найти вебку автоматически</button>
+    <p class="hint">Программа ищет лицо стримера и ставит рамку <b style="color:var(--hot)">ВЕБКА</b> по краям окна камеры. Рамки можно поправить вручную: перетащите на видео слева, уголок — размер.</p>
+    <label class="tg"><span class="sw"><input type="checkbox" id="camauto" ${L.cam_auto ? 'checked' : ''}><i></i></span>Искать вебку в каждом клипе <span class="sub">если камера двигается</span></label>` +
     sl('split_ratio', 'Высота игры', 0.3, 0.75, 0.01, L.split_ratio || 0.62, v => Math.round(v * 100) + '%') +
     `<label class="tg"><span class="sw"><input type="checkbox" id="camtop" ${L.cam_top ? 'checked' : ''}><i></i></span>Вебка сверху</label>
      <button class="btn sm" id="rstr">${ic('refresh', 14)}Сбросить рамки</button>`;
@@ -636,9 +638,31 @@ function tabFrame() {
     r.oninput = () => { L[r.dataset.k] = +r.value; $('#v_' + r.dataset.k).textContent = r.dataset.k === 'zoom' ? (+r.value).toFixed(2) + '×' : Math.round(r.value * 100) + '%'; upd(); saveLook(); };
   });
   if ($('#camtop')) $('#camtop').onchange = e => { L.cam_top = e.target.checked; saveLook(); };
+  if ($('#camauto')) $('#camauto').onchange = e => { L.cam_auto = e.target.checked; saveLook(); };
+  if ($('#fcam')) $('#fcam').onclick = () => findCam(false);
   if ($('#rstr')) $('#rstr').onclick = () => {
-    L.game = { x: 0, y: 0, w: 1, h: 1 }; L.cam = { x: 0, y: 0.62, w: 0.27, h: 0.38 }; saveLook(); drawRects();
+    L.game = { x: 0, y: 0, w: 1, h: 1 }; L.cam = { x: 0, y: 0.62, w: 0.27, h: 0.38 }; L.cam_auto = false; saveLook(); drawRects(); tabFrame();
   };
+  // first time «Игра + вебка»: the default corner box is almost never the webcam — look for it right away
+  if (L.mode === 'split' && !L.cam_found && L.cam_auto === undefined) findCam(true);
+}
+async function findCam(silent) {
+  const L = curLayout(), b = $('#fcam');
+  if (!E?.p?.id) return;
+  L.cam_found = true;
+  if (b) { b.disabled = true; b.innerHTML = `${ic('refresh', 15)}Ищу вебку…`; }
+  let r;
+  try { r = await api.detect_cam(E.p.id, null, null); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
+  if (b && b.isConnected) { b.disabled = false; b.innerHTML = `${ic('target', 15)}Найти вебку автоматически`; }
+  if (r.ok && r.cam) {
+    L.cam = r.cam; L.cam_auto = true; saveLook(); drawRects(); E.dirty = true;
+    const c = $('#camauto'); if (c) c.checked = true;
+    toast('ok', 'Вебка найдена — рамка поставлена по краям камеры');
+  } else if (r.fullcam) {
+    toast('warn', 'Камера на весь экран — для такого видео лучше «Кроп» или «Размытый фон»');
+  } else if (!silent) {
+    toast('err', `Вебку не нашёл${r.error ? ': ' + r.error : ''}. Поставьте рамку вручную.`);
+  }
 }
 function drawRects() {
   const box = $('#rects');
@@ -661,7 +685,11 @@ function drawRects() {
       else { R.x = clamp(o.x + dx, 0, 1 - R.w); R.y = clamp(o.y + dy, 0, 1 - R.h); }
       E.dirty = true; el.style.left = ox + R.x * W + 'px'; el.style.top = oy + R.y * H + 'px'; el.style.width = R.w * W + 'px'; el.style.height = R.h * H + 'px';
     };
-    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); saveLook(); };
+    const up = () => {
+      removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+      if (el.dataset.k === 'cam') { curLayout().cam_auto = false; const c = $('#camauto'); if (c) c.checked = false; } // a hand-placed box wins
+      saveLook();
+    };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
 }
@@ -1017,7 +1045,7 @@ function pageAuto(m) {
   };
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'ролик' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ролика' : 'роликов';
   const opts = () => ({ count: A.count, max_len: A.max, min_len: 8, subs: A.subs, title: A.title, ads: A.ads, accounts: [...A.accounts],
-    layout: { ...(S.settings.layout || {}), mode: A.layout }, quality: S.settings.download?.quality || '1080' });
+    layout: { ...(S.settings.layout || {}), mode: A.layout, cam_auto: A.layout === 'split' }, quality: S.settings.download?.quality || '1080' });
   const fmtV = v => v >= 1e6 ? (v / 1e6).toFixed(1) + ' млн' : v >= 1e3 ? Math.round(v / 1e3) + ' тыс' : String(v || 0);
   const ago = ts => { if (!ts) return ''; const d = Math.floor((Date.now() / 1000 - ts) / 86400); return d < 1 ? 'сегодня' : d < 31 ? d + ' дн. назад' : d < 365 ? Math.round(d / 30) + ' мес. назад' : Math.round(d / 365) + ' г. назад'; };
 
@@ -1699,7 +1727,7 @@ async function sliceModal(proj) {
       const o = opts();
       const r = await api.slice(proj ? proj.id : st.file, {
         ...o, render: true, transcribe: st.subs,
-        render_opts: { layout: { ...L0, mode: st.layout }, subs: st.subs, ads: st.ads, rotate: st.rotate, accounts: [...st.accounts],
+        render_opts: { layout: { ...L0, mode: st.layout, cam_auto: st.layout === 'split' ? (L0.cam_auto ?? true) : L0.cam_auto }, subs: st.subs, ads: st.ads, rotate: st.rotate, accounts: [...st.accounts],
           encoder: $('#slenc', bg).value, title_overlay: { enabled: $('#slttl', bg).value !== 'off', source: $('#slttl', bg).value === 'off' ? 'clip' : $('#slttl', bg).value } },
       });
       toast('ok', 'Нарезка запущена — прогресс в **Задачах**');

@@ -279,6 +279,8 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
         H = _even(info["height"] or 1080)
     else:
         W, H = OUT_W, OUT_H
+        from . import camdetect
+        layout = camdetect.apply(layout, src, start, end, info)  # «Игра + вебка»: find the webcam in this clip
 
     work = temp_dir() / f"r_{new_id()}"
     work.mkdir(parents=True, exist_ok=True)
@@ -316,7 +318,11 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
             a = 0.0 if i == 0 else float(tmap(float(f.get("at", 0))) or 0)
             b = dur if i + 1 == len(frames) else float(tmap(float(frames[i + 1].get("at", 0))) or dur)
             if b - a > 0.05:
-                cuts.append((a, min(b, dur), dict(layout, **f["layout"])))
+                L = dict(layout, **f["layout"])
+                if L.get("mode") == "split" and L.get("cam_auto"):
+                    from . import camdetect
+                    L = camdetect.apply(L, src, start, end, info)
+                cuts.append((a, min(b, dur), L))
         if len(cuts) > 1:
             graph.append(f"[{vsrc}]split={len(cuts)}" + "".join(f"[fs{i}]" for i in range(len(cuts))))
             for i, (a, b, L) in enumerate(cuts):
