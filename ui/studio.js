@@ -242,7 +242,8 @@ function previewLoop() {
     const mm = activeMoment();
     const rel = mm ? t - mm.start : t, cdur = mm ? mm.end - mm.start : dur;
     drawPlayer(v);
-    drawLayout(g, v, W, H, layoutAt(rel));
+    const Lnow = layoutAt(rel);
+    drawLayout(g, coverSrc(v, Lnow), W, H, Lnow);
     if (E.renderAds) drawAds(g, W, H, rel, cdur);
     if (E.subs.enabled && E.renderSubs) drawSubs(g, W, H, t);
     if (E.title.enabled) drawTitle(g, W, H, v, mm);
@@ -298,6 +299,15 @@ function wordChunks(ws, per) {
   if (cur.length) out.push(cur);
   return out;
 }
+// same rule as core/render.py sub_y: «auto» in «Игра + вебка» = the seam, never on the streamer's face
+function subY(s, L) {
+  const p = s.place || 'auto';
+  if (p === 'top') return 0.17;
+  if (p === 'middle') return 0.5;
+  if (p === 'bottom') return 0.84;
+  if (p === 'auto' && L && L.mode === 'split') { const r = clamp(L.split_ratio || 0.62, 0.2, 0.8); return L.cam_top ? 1 - r : r; }
+  return +s.position || 0.72;
+}
 function drawSubs(g, W, H, t) {
   const s = E.subs, ws = previewWords();
   if (!ws || !ws.length) return;
@@ -318,7 +328,7 @@ function drawSubs(g, W, H, t) {
   const maxW = W * 0.86, lines = [[]];
   let lw = 0;
   toks.forEach((tk, j) => { const w = g.measureText(tk).width; if (lw + w > maxW && lines[lines.length - 1].length) { lines.push([]); lw = 0; } lines[lines.length - 1].push(j); lw += w + space; });
-  const lh = size * 1.18, y0 = s.position * H - (lines.length - 1) * lh / 2;
+  const lh = size * 1.18, y0 = subY(s, E.layout) * H - (lines.length - 1) * lh / 2;
   lines.forEach((ln, li) => {
     const tw = ln.reduce((a, j) => a + g.measureText(toks[j]).width, 0) + space * (ln.length - 1);
     let x = (W - tw) / 2;
@@ -387,7 +397,10 @@ function tabSubs() {
       ${slider('size', 'Размер', 40, 140, 1, s.size, v => v)}
       ${slider('outline_w', 'Толщина обводки', 0, 12, 0.5, s.outline_w, v => v)}
       ${slider('words', 'Слов на экране', 1, 6, 1, s.words, v => v)}
-      ${slider('position', 'Высота', 0.15, 0.92, 0.01, s.position, v => Math.round(v * 100) + '%')}
+      <div class="field"><label>Где субтитры</label><div class="seg wrap" id="splace">${[['auto', 'Авто'], ['top', 'Сверху'], ['middle', 'По центру'], ['bottom', 'Снизу'], ['custom', 'Своя высота']].map(x =>
+        `<button data-v="${x[0]}" class="${(s.place || 'auto') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+        <span class="hint">«Авто» в раскладке «Игра + вебка» ставит субтитры на стык игры и вебки, чтобы они не закрывали лицо.</span></div>
+      <div class="${(s.place || 'auto') === 'custom' || ((s.place || 'auto') === 'auto' && E.layout.mode !== 'split') ? '' : 'hidden'}" id="sposf">${slider('position', 'Высота', 0.15, 0.92, 0.01, s.position, v => Math.round(v * 100) + '%')}</div>
       <div class="row wrap" style="gap:14px"><label class="tg"><span class="sw"><input type="checkbox" id="sup" ${s.uppercase ? 'checked' : ''}><i></i></span>ЗАГЛАВНЫЕ</label>
       <label class="tg"><span class="sw"><input type="checkbox" id="sit" ${s.italic ? 'checked' : ''}><i></i></span><i>Курсив</i></label></div>
     </div>
@@ -431,6 +444,11 @@ function tabSubs() {
   $('#tcustom').oninput = e => { T.custom = e.target.value; saveLook(); };
   if ($('#tclip')) $('#tclip').oninput = e => { mm.title_text = e.target.value; if (e.target.value.trim() && !T.enabled) { T.enabled = true; $('#ten').checked = true; } saveLook(); };
   bindFontSelect($('#tfont'), v => { T.font = v; saveLook(); });
+  $$('#splace button').forEach(x => x.onclick = () => {
+    s.place = x.dataset.v; $$('#splace button').forEach(q => q.classList.toggle('on', q === x));
+    $('#sposf').classList.toggle('hidden', !(s.place === 'custom' || (s.place === 'auto' && E.layout.mode !== 'split')));
+    E.dirty = true; saveLook();
+  });
   $$('#tpos button').forEach(x => x.onclick = () => { T.position = x.dataset.v; $$('#tpos button').forEach(q => q.classList.toggle('on', q === x)); saveLook(); });
   $$('#tsty button').forEach(x => x.onclick = () => { T.style = x.dataset.v; $$('#tsty button').forEach(q => q.classList.toggle('on', q === x)); saveLook(); });
   $('#tcol').oninput = e => { T.color = e.target.value; saveLook(); };

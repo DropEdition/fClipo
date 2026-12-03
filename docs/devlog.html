@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev-log fClipo — что нового и известные проблемы</title>
+<meta name="description" content="История версий fClipo: что добавили, что починили и честный список того, что пока работает не так.">
+<meta name="theme-color" content="#0b0d13">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .top { padding: 72px 0 0; max-width: 820px; }
+  .back { display: inline-flex; align-items: center; gap: 8px; color: var(--tx2); text-decoration: none; font-size: 14.5px; transition: color .2s; }
+  .back:hover { color: var(--tx); }
+  .back svg { width: 16px; height: 16px; transition: transform .3s var(--ease); }
+  .back:hover svg { transform: translateX(-3px); }
+  .top h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.06; margin: 22px 0 16px; letter-spacing: -.035em; }
+  .top p { color: var(--tx2); font-size: 17.5px; margin: 0; }
+  .jump { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
+
+  /* known issues */
+  .known { margin-top: 60px; border: 1px solid #4a3c35; border-radius: 24px; background: linear-gradient(170deg, #1f1a1c, var(--card) 60%); padding: 34px 34px 28px; scroll-margin-top: 90px; }
+  .known-h { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 18px; }
+  .known h2 { margin: 8px 0 6px; font-size: 26px; }
+  .known .sub { color: var(--tx2); margin: 0; max-width: 620px; font-size: 15.5px; }
+  .known .lbl { color: var(--warn); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--tx3); padding-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sev { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .sev.hi { background: var(--bad); } .sev.mid { background: var(--warn); } .sev.lo { background: var(--tx3); }
+  .issues { display: grid; gap: 2px; }
+  .issue { display: grid; grid-template-columns: 18px 1fr; gap: 12px; padding: 14px 4px; border-top: 1px solid var(--line); }
+  .issue:first-child { border-top: 0; }
+  .issue .sev { margin-top: 8px; }
+  .issue b { display: block; font-weight: 500; font-size: 15.5px; }
+  .issue span { color: var(--tx2); font-size: 14.5px; }
+  .issue em { font-style: normal; color: var(--acc); }
+
+  /* releases timeline */
+  .tl { position: relative; display: grid; gap: 14px; margin-top: 70px; scroll-margin-top: 90px; }
+  .tl::before { content: ""; position: absolute; left: 9px; top: 26px; bottom: 26px; width: 1px; background: linear-gradient(var(--line2), var(--line) 80%, transparent); }
+  .rel { position: relative; padding-left: 38px; }
+  .rel::before { content: ""; position: absolute; left: 1px; top: 23px; width: 17px; height: 17px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line2); transition: border-color .3s; }
+  .rel.cur::before { border-color: var(--acc); box-shadow: inset 0 0 0 4px var(--bg), inset 0 0 0 9px var(--acc); }
+  .rel .acc-h { flex-wrap: wrap; row-gap: 4px; }
+  .rel .v { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--acc); min-width: 52px; }
+  .rel .t { font-family: var(--head); font-weight: 500; font-size: 16px; letter-spacing: -.01em; }
+  .rel .dt { font-size: 13px; color: var(--tx3); font-weight: 400; margin-left: auto; }
+  .rel .acc-h .pm { margin-left: 14px; }
+  .chg { display: grid; gap: 18px; }
+  .chg h4 { margin: 0 0 8px; font: 500 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; color: var(--tx2); }
+  .chg h4 i { width: 7px; height: 7px; border-radius: 50%; }
+  .chg ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .chg li::marker { color: var(--tx3); }
+  .k-new i { background: var(--acc); } .k-fix i { background: var(--ok); } .k-bug i { background: var(--bad); }
+  .note { margin-top: 40px; color: var(--tx3); font-size: 14px; max-width: 820px; }
+  .note a { color: var(--tx2); }
+
+  @media (max-width: 640px) {
+    .top { padding-top: 48px; }
+    .known { padding: 24px 20px 18px; border-radius: 20px; }
+    .rel { padding-left: 30px; }
+    .rel .dt { margin-left: 0; flex-basis: 100%; order: 3; }
+    .rel .t { order: 2; flex-basis: calc(100% - 90px); }
+    .rel .acc-h .pm { order: 1; margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header><div class="w">
+  <a class="logo" href="index.html"><img src="img/icon.png" alt="">fClipo</a>
+  <nav><a href="index.html#features">Возможности</a><a href="index.html#faq">Вопросы</a><a href="devlog.html" class="on">Dev-log</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Код</a></nav>
+  <a class="b sm pri js-dl" href="index.html#download">Скачать</a>
+</div></header>
+
+<main class="w">
+  <div class="top">
+    <a class="back hl" href="index.html" style="--d:.02s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m5-5-5 5 5 5"/></svg>На главную</a>
+    <h1 class="hl" style="--d:.1s">Dev-log</h1>
+    <p class="hl" style="--d:.2s">Что добавили, что починили и что пока работает не так, как хочется. Мы честно пишем об известных проблемах, чтобы вы понимали, что скачиваете.</p>
+    <div class="jump hl" style="--d:.3s"><a class="b sm" href="#known">Известные проблемы</a><a class="b sm" href="#releases">Все версии</a></div>
+  </div>
+
+  <div class="known rv" id="known">
+    <div class="known-h">
+      <div><span class="lbl">Известные проблемы · версия <span class="js-ver" data-plain>1.4.0</span></span><h2>Что сейчас работает не идеально</h2>
+        <p class="sub">Всё, о чём мы знаем на сегодня. Программа тестировалась на ограниченном наборе видео и компьютеров — возможны и другие ошибки.</p></div>
+      <div class="legend"><span><i class="sev hi"></i>заметно мешает</span><span><i class="sev mid"></i>бывает</span><span><i class="sev lo"></i>мелочь</span></div>
+    </div>
+    <div class="issues" data-stagger>
+      <div class="issue rv"><i class="sev hi"></i><div><b>Нет версии для macOS и Linux</b><span>Программа работает только на Windows 10 и 11 (64-бит). Версия для Mac в разработке.</span></div></div>
+      <div class="issue rv"><i class="sev hi"></i><div><b>Антивирусы и Windows SmartScreen могут ругаться на установщик</b><span>У программы нет платной цифровой подписи, поэтому Windows показывает «Система защитила ваш компьютер», а некоторые антивирусы — ложное срабатывание. Код открыт, отпечаток SHA-256 указан на главной.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Вебку, которая сама двигается по экрану, не поймать автоматически</b><span>Если у стримера камера переезжает по кадру, программа возьмёт самое частое её положение. Рамку «ВЕБКА» в таком случае лучше поставить вручную в редакторе.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>При двух камерах без скриншота лица может выбраться не та</b><span>На стримах с двумя вебками программа берёт одну из них. Чтобы точно выбрать нужного человека, добавьте в Автоклипах <em>скриншот его лица</em>.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Изредка за вебку принимается лицо персонажа игры</b><span>В статичных сценах игры (кат-сцены, неподвижная камера) лицо персонажа может «победить». Помогает скриншот лица стримера или ручная рамка.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Загрузка с площадок может временно ломаться</b><span>Twitch, Kick и YouTube время от времени меняют свои сайты — тогда скачивание перестаёт работать до обновления программы. Видео только для подписчиков, приватные и с возрастным ограничением не скачиваются.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Ускорение рендера на NVIDIA требует свежий драйвер</b><span>Для NVENC нужен драйвер NVIDIA 610 или новее. Со старым драйвером рендер идёт на процессоре — заметно медленнее. Программа показывает причину в настройках.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Без видеокарты NVIDIA распознавание речи медленное</b><span>На процессоре длинные видео распознаются долго. Можно выбрать модель полегче (small или base) в настройках.</span></div></div>
+      <div class="issue rv"><i class="sev mid"></i><div><b>Бесплатные нейросети упираются в лимиты</b><span>При превышении лимита (ошибки 429, 503) ИИ-заголовки и выбор клипов временно не работают: программа повторяет запрос, а Автоклипы выбирают клипы по просмотрам.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Whisper ошибается в именах и сленге</b><span>Ники, мемы и игровые термины распознаются неточно. Текст субтитров можно поправить вручную — и в редакторе, и в проверке Автоклипов.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Автоклипы могут найти меньше клипов, чем вы просили</b><span>Если у канала мало клипов за выбранный период или многие из них — один и тот же момент, роликов будет меньше. Помогает период побольше.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Превью может немного отличаться от готового ролика</b><span>Превью рисуется в окне программы, а ролик — через FFmpeg: шрифты, эффекты субтитров и размытие могут выглядеть чуть по-разному.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Несколько открытых окон fClipo подтормаживают</b><span>Настройки плавности применяются только к первому окну. Если превью дёргается — закройте все окна fClipo и откройте программу заново.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Длинные названия файлов сокращаются</b><span>Чтобы Windows не споткнулась о длинный путь, имена готовых клипов и папок обрезаются.</span></div></div>
+      <div class="issue rv"><i class="sev lo"></i><div><b>Программа не выкладывает видео сама</b><span>Это сделано специально: fClipo готовит файлы и подписи, а публикуете вы — так безопаснее для аккаунтов.</span></div></div>
+    </div>
+  </div>
+
+  <div class="tl" id="releases" data-stagger>
+    <div class="rel cur rv"><div class="acc open" data-group="rel"><button class="acc-h" type="button"><span class="v">1.4.0</span><span class="t">Вебка по лицу, проверка перед рендером, баннеры</span><span class="dt">декабрь 2026</span><span class="pm"></span></button>
+      <div class="acc-b"><div><div class="acc-in"><div class="chg">
+        <div class="k-new"><h4><i></i>Добавлено</h4><ul>
+          <li>«Лицо стримера» в Автоклипах: вставьте скриншот (Ctrl+V или «+») — вебка ищется по этому лицу.</li>
+          <li>Проверка Автоклипов перед рендером: правка заголовка и текста субтитров, «В редактор», «Убрать», «Отрендерить один или все».</li>
+          <li>«Где субтитры»: Авто (в «Игра + вебка» — на стыке игры и вебки), сверху, по центру, снизу.</li>
+          <li>«Вебка в ролике»: снизу или сверху. Заголовок в «Игра + вебка» стоит в части с игрой.</li>
+          <li>«Скрыть надписи на видео»: размыть субтитры стримера, чат или донаты в выбранной области.</li>
+          <li>Баннеры: «Когда показывать» — с начала, в середине, в конце или своё время; «В каждом клипе» или «По очереди».</li>
+          <li>Удаление проектов: выбрать несколько или удалить все; отдельно — проект, готовые клипы, скачанное видео.</li></ul></div>
+        <div class="k-fix"><h4><i></i>Исправлено</h4><ul>
+          <li>Баннер появлялся не во всех клипах: был «в ротации» и с 15-й секунды — короткие клипы оставались без него.</li>
+          <li>Два баннера в одно время и в одном месте перекрывали друг друга.</li>
+          <li>Субтитры и заголовок в «Игра + вебка» закрывали лицо стримера.</li>
+          <li>Редактор не открывался у проектов без рамок «ИГРА» и «ВЕБКА».</li>
+          <li>Тёмные сцены игры обрезались как чёрные полосы.</li></ul></div>
+      </div></div></div></div></div></div>
+
+    <div class="rel rv"><div class="acc" data-group="rel"><button class="acc-h" type="button"><span class="v">1.3.0</span><span class="t">Автопоиск вебки</span><span class="dt">декабрь 2026</span><span class="pm"></span></button>
+      <div class="acc-b"><div><div class="acc-in"><div class="chg">
+        <div class="k-new"><h4><i></i>Добавлено</h4><ul>
+          <li>«Игра + вебка» сама находит камеру стримера — по лицу и краям окна. Работает с вебкой на двоих и стримами с двумя камерами.</li>
+          <li>Кнопка «Найти вебку автоматически» в редакторе; Автоклипы и Нарезка ищут вебку в каждом клипе.</li>
+          <li>Камера на весь экран — программа советует «Кроп» или «Размытый фон».</li></ul></div>
+        <div class="k-fix"><h4><i></i>Исправлено</h4><ul>
+          <li>Рамка вебки всегда стояла в левом нижнем углу — в ролик попадала игра вместо камеры.</li>
+          <li>Чёрные полосы по краям видео попадали в часть с игрой.</li></ul></div>
+      </div></div></div></div></div></div>
+
+    <div class="rel rv"><div class="acc" data-group="rel"><button class="acc-h" type="button"><span class="v">1.2.0</span><span class="t">Автоклипы и быстрая загрузка</span><span class="dt">декабрь 2026</span><span class="pm"></span></button>
+      <div class="acc-b"><div><div class="acc-in"><div class="chg">
+        <div class="k-new"><h4><i></i>Добавлено</h4><ul>
+          <li>Автоклипы: ссылка на канал Twitch, Kick или YouTube → лучшие клипы за период, без повторов.</li>
+          <li>Загрузка отрезка длинного стрима: начало, конец или свои часы — в 8 потоков с прогрессом.</li></ul></div>
+        <div class="k-fix"><h4><i></i>Исправлено</h4><ul>
+          <li>Kick не скачивался совсем.</li>
+          <li>Отрезок с Twitch качался со скоростью около 0,4 МБ/с и без прогресса.</li>
+          <li>Превью и прокрутка подтормаживали — теперь плавно.</li></ul></div>
+      </div></div></div></div></div></div>
+
+    <div class="rel rv"><div class="acc" data-group="rel"><button class="acc-h" type="button"><span class="v">1.1.0</span><span class="t">Студия: субтитры, текст, музыка, дизайн</span><span class="dt">ноябрь 2026</span><span class="pm"></span></button>
+      <div class="acc-b"><div><div class="acc-in"><div class="chg">
+        <div class="k-new"><h4><i></i>Добавлено</h4><ul>
+          <li>Ручной редактор субтитров, эффекты, 26 шрифтов с кириллицей, текстовые слои.</li>
+          <li>Фоновая музыка с автоприглушением под голос, громкость музыки и видео.</li>
+          <li>Реклама с паузой ролика, удаление фона у GIF и видео, две рекламы сразу.</li>
+          <li>Темы оформления и настройка дизайна, плавное превью для тяжёлых видео.</li></ul></div>
+        <div class="k-fix"><h4><i></i>Исправлено</h4><ul>
+          <li>Видео с длинными или русскими названиями не рендерились.</li>
+          <li>Субтитры пропадали при смене шрифта.</li>
+          <li>Звук видео-рекламы играл с начала клипа.</li>
+          <li>Бесплатные нейросети не отвечали из-за устаревшей модели.</li></ul></div>
+      </div></div></div></div></div></div>
+
+    <div class="rel rv"><div class="acc" data-group="rel"><button class="acc-h" type="button"><span class="v">1.0.0</span><span class="t">Первая версия</span><span class="dt">ноябрь 2026</span><span class="pm"></span></button>
+      <div class="acc-b"><div><div class="acc-in"><div class="chg">
+        <div class="k-new"><h4><i></i>Добавлено</h4><ul>
+          <li>Поиск лучших моментов по громкости, чату и речи с ранжированием нейросетью.</li>
+          <li>Нарезка видео на части, раскладки 9:16, субтитры-караоке, баннеры.</li>
+          <li>Загрузка по ссылке, TikTok-аккаунты с оформлением и расписанием.</li></ul></div>
+      </div></div></div></div></div></div>
+  </div>
+
+  <p class="note">Нашли ошибку, которой здесь нет? Напишите о ней на <a href="https://github.com/DropEdition/fClipo/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+</main>
+
+<div class="modal" id="terms" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="terms-t">
+    <div class="modal-top"><span class="lbl">Условия использования</span>
+      <button type="button" class="modal-x" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="modal-scroll">
+      <h2 id="terms-t">Условия использования fClipo</h2>
+      <ol class="terms">
+        <li><b>О программе.</b> fClipo — бесплатная программа для создания вертикальных клипов из видео и стримов. Весь код программы и этот сайт написаны системой искусственного интеллекта Claude (Anthropic). Программа и сайт опубликованы владельцем этой страницы как есть.</li>
+        <li><b>Открытый код.</b> Весь исходный код программы и сайта открыт и опубликован на <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">GitHub</a>. Любой может его изучить, проверить и использовать согласно лицензии репозитория.</li>
+        <li><b>«Как есть», без гарантий.</b> Программа предоставляется «как есть» (as is), без каких-либо гарантий — явных или подразумеваемых, включая гарантии пригодности для конкретных целей и бесперебойной работы. Вы скачиваете, устанавливаете и используете её <b>на свой страх и риск</b>.</li>
+        <li><b>Отказ от ответственности.</b> Владелец сайта и автор сборки не несут никакой ответственности за любой прямой или косвенный ущерб, потерю данных, сбои в работе компьютера или иные последствия, связанные со скачиванием, установкой и использованием программы.</li>
+        <li><b>Ответственность пользователя.</b> После скачивания всю ответственность за использование программы несёте вы. Владелец сайта <b>не отвечает за то, как вы или другие люди используют программу и созданные в ней видео</b> — в том числе за соблюдение авторских прав, условий Twitch, Kick, YouTube, TikTok и других площадок, а также законов вашей страны.</li>
+        <li><b>Контент третьих лиц.</b> Программа работает со ссылками и файлами, которые указываете вы. Права на чужие видео, музыку и другие материалы остаются у их владельцев; законность их скачивания и использования вы определяете сами.</li>
+        <li><b>Согласие.</b> Скачивая и устанавливая программу, вы подтверждаете, что прочитали эти условия и согласны с ними. Если вы не согласны — не скачивайте и не используйте программу.</li>
+      </ol>
+      <p class="upd lbl" style="color:var(--tx3)">Обновлено: декабрь 2026</p>
+    </div>
+  </div>
+</div>
+
+<footer><div class="w">
+  <span>© 2026 fClipo · без гарантий, «как есть»</span>
+  <span class="links"><a href="index.html">Главная</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Открытый код</a><a href="index.html#safety">Безопасность</a><a href="#terms">Условия использования</a></span>
+  <span class="tm">Twitch, Kick, YouTube, TikTok и Reels — товарные знаки их владельцев. fClipo — независимая программа и не связана с этими компаниями.</span>
+</div></footer>
+
+<script src="main.js"></script>
+</body>
+</html>

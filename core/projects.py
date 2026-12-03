@@ -103,9 +103,19 @@ def load_ads() -> list:
     f = _ads_file()
     if f.exists():
         try:
-            return json.loads(f.read_text("utf-8"))
+            ads = json.loads(f.read_text("utf-8"))
         except Exception:
-            pass
+            return []
+        # v1.4: banners made before «Когда показывать» were «в ротации» from second 15 — short clips got none and
+        # two banners took turns. Move them once to «с начала, в каждом клипе»; the user can switch back.
+        if any("when" not in a for a in ads if a.get("mode", "overlay") == "overlay"):
+            for a in ads:
+                if a.get("mode", "overlay") == "overlay" and "when" not in a:
+                    a["when"] = "start"
+                    a["rotate"] = False
+                    a["repeat"] = False
+            _write(f, ads)
+        return ads
     return []
 
 

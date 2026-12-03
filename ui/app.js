@@ -214,37 +214,75 @@ function drawProjects() {
     el.innerHTML = `<div class="empty"><div class="art">${ic('film', 26)}</div><b>Проектов пока нет</b>Нажмите «Нарезать видео» или «Найти лучшие моменты»</div>`;
     return;
   }
-  el.innerHTML = `<div class="sec-t">Недавние проекты <span class="chip">${S.projects.length}</span></div><div class="pgrid">${S.projects.map((p, i) => {
+  const sel = S.psel; // Set of ids while «Выбрать» is on
+  el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><div class="sec-t" style="margin:0">Недавние проекты <span class="chip">${S.projects.length}</span></div><div style="flex:1"></div>
+    ${sel ? `<span class="hint">Выбрано: <b>${sel.size}</b></span>
+      <button class="btn sm" id="pselall">${sel.size === S.projects.length ? 'Снять все' : 'Выбрать все'}</button>
+      <button class="btn sm danger" id="pseldel" ${sel.size ? '' : 'disabled'}>${ic('trash', 13)}Удалить выбранные</button>
+      <button class="btn sm ghost" id="pselx">Готово</button>`
+      : `<button class="btn sm" id="pselon">${ic('check', 13)}Выбрать</button><button class="btn sm danger" id="pdelall">${ic('trash', 13)}Удалить все</button>`}</div>
+    <div class="pgrid ${sel ? 'selecting' : ''}">${S.projects.map((p, i) => {
     const st = p.status === 'analyzed' ? `<span class="chip">${p.n_moments} ${p.engine === 'slice' ? 'частей' : 'моментов'}</span>` : `<span class="chip">Новый</span>`;
-    return `<div class="pcard" data-open="${p.id}" style="--i:${Math.min(i, 12)}"><div class="th" style="background-image:url('${p.thumb_url}')">
-      <span class="play">${ic('play', 18)}</span><span class="st">${st}</span><span class="dur">${fmtT(p.info?.duration)}</span></div>
-      <button class="btn sm icon ghost danger del" data-del="${p.id}" title="Удалить">${ic('trash', 15)}</button>
+    return `<div class="pcard ${sel && sel.has(p.id) ? 'picked' : ''}" data-open="${p.id}" style="--i:${Math.min(i, 12)}"><div class="th" style="background-image:url('${p.thumb_url}')">
+      <span class="play">${ic('play', 18)}</span><span class="st">${st}</span><span class="dur">${fmtT(p.info?.duration)}</span>${sel ? `<i class="pck">${ic('check', 14)}</i>` : ''}</div>
+      ${sel ? '' : `<button class="btn sm icon ghost danger del" data-del="${p.id}" title="Удалить">${ic('trash', 15)}</button>`}
       <div class="bd"><b>${esc(p.name)}</b><div class="meta"><span>${ic('film', 13)}${p.info?.height || '?'}p · ${Math.round(p.info?.fps || 0)} fps</span>
       <span>${ic('scissors', 13)}${p.n_clips} клипов</span></div></div></div>`;
   }).join('')}</div>`;
+  const b = id => $('#' + id, el);
+  if (b('pselon')) b('pselon').onclick = () => { S.psel = new Set(); drawProjects(); };
+  if (b('pselx')) b('pselx').onclick = () => { S.psel = null; drawProjects(); };
+  if (b('pselall')) b('pselall').onclick = () => { S.psel = sel.size === S.projects.length ? new Set() : new Set(S.projects.map(p => p.id)); drawProjects(); };
+  if (b('pseldel')) b('pseldel').onclick = () => deleteProjectsModal([...sel]);
+  if (b('pdelall')) b('pdelall').onclick = () => deleteProjectsModal(null);
   el.onclick = async e => {
+    if (e.target.closest('button') && !e.target.closest('[data-del]')) return;
     const d = e.target.closest('[data-del]');
-    if (d) {
-      e.stopPropagation();
-      const pr = S.projects.find(p => p.id === d.dataset.del);
-      modal({
-        title: 'Удалить проект?', ok: 'Удалить', danger: true,
-        body: `<div class="stack"><p class="muted">«${esc(pr?.name || '')}» исчезнет из списка. Моменты и настройки клипов удалятся.</p>
-          <label class="tg"><span class="sw"><input type="checkbox" id="dsrc"><i></i></span>Удалить и исходное видео с диска</label>
-          <label class="tg"><span class="sw"><input type="checkbox" id="dclips"><i></i></span>Удалить готовые клипы (${pr?.n_clips || 0})</label>
-          <p class="hint">${ic('alert', 12)} Файлы удаляются насовсем, без корзины.</p></div>`,
-        onOk: async bg => {
-          const r = await api.delete_project(d.dataset.del, $('#dsrc', bg).checked, $('#dclips', bg).checked);
-          S.projects = S.projects.filter(p => p.id !== d.dataset.del);
-          drawProjects();
-          toast('ok', 'Проект удалён' + (r && r.removed ? ` · файлов удалено: **${r.removed}**` : ''));
-        },
-      });
-      return;
-    }
+    if (d) { e.stopPropagation(); deleteProjectsModal([d.dataset.del]); return; }
     const o = e.target.closest('[data-open]');
-    if (o) openProject(o.dataset.open);
+    if (!o) return;
+    if (S.psel) { S.psel.has(o.dataset.open) ? S.psel.delete(o.dataset.open) : S.psel.add(o.dataset.open); drawProjects(); return; }
+    openProject(o.dataset.open);
   };
+}
+// one dialog for one, several or all projects: choose what exactly goes
+function deleteProjectsModal(ids) {
+  const list = ids ? S.projects.filter(p => ids.includes(p.id)) : S.projects;
+  if (!list.length) return;
+  const one = list.length === 1, nClips = list.reduce((a, p) => a + (p.n_clips || 0), 0);
+  const what = one ? `«${esc(list[0].name)}»` : ids ? `${list.length} ${list.length < 5 ? 'проекта' : 'проектов'}` : `все проекты (${list.length})`;
+  const bg = modal({
+    title: one ? 'Удалить проект?' : ids ? 'Удалить выбранные проекты?' : 'Удалить всё?', ok: 'Удалить', danger: true,
+    body: `<div class="stack"><p class="muted">Что удалить — ${what}:</p>
+      <label class="tg"><span class="sw"><input type="checkbox" id="dproj" checked><i></i></span>Проект из списка <span class="sub">моменты, настройки, превью</span></label>
+      <label class="tg"><span class="sw"><input type="checkbox" id="dclips"><i></i></span>Готовые клипы <span class="sub">${nClips} ${nClips === 1 ? 'файл' : 'файлов'} в папке Видео\\fClipo</span></label>
+      <label class="tg"><span class="sw"><input type="checkbox" id="dsrc"><i></i></span>Скачанное видео <span class="sub">исходники с диска — без них проект не откроется</span></label>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-pre="proj">Только проект</button><button class="btn sm" data-pre="clips">Только клипы</button>
+        <button class="btn sm" data-pre="src">Проект + видео</button><button class="btn sm danger" data-pre="all">Всё под чистую</button></div>
+      <p class="hint" id="dsum"></p>
+      <p class="hint">${ic('alert', 12)} Файлы удаляются насовсем, без корзины.</p></div>`,
+    onOk: async bg => {
+      const project = $('#dproj', bg).checked, clips = $('#dclips', bg).checked, source = $('#dsrc', bg).checked;
+      if (!project && !clips && !source) { toast('err', 'Отметьте, что удалить'); return false; }
+      const r = await api.delete_projects(ids, project, clips, source);
+      S.psel = null;
+      S.projects = await api.list_projects();
+      drawProjects();
+      toast('ok', `Удалено: проектов **${r.projects}**, файлов **${r.files}**${r.freed_mb ? ` · освобождено **${r.freed_mb >= 1024 ? (r.freed_mb / 1024).toFixed(1) + ' ГБ' : r.freed_mb + ' МБ'}**` : ''}`);
+    },
+  });
+  const sync = () => {
+    const P = $('#dproj', bg), C = $('#dclips', bg), V = $('#dsrc', bg);
+    if (V.checked) P.checked = true; // a project without its video cannot be opened
+    P.disabled = V.checked;
+    $('#dsum', bg).textContent = [P.checked && 'проект из списка', C.checked && 'готовые клипы', V.checked && 'скачанное видео'].filter(Boolean).join(' + ') || 'ничего не выбрано';
+  };
+  ['#dproj', '#dclips', '#dsrc'].forEach(s => $(s, bg).onchange = sync);
+  $$('[data-pre]', bg).forEach(x => x.onclick = () => {
+    const v = { proj: [1, 0, 0], clips: [0, 1, 0], src: [1, 0, 1], all: [1, 1, 1] }[x.dataset.pre];
+    $('#dproj', bg).checked = !!v[0]; $('#dclips', bg).checked = !!v[1]; $('#dsrc', bg).checked = !!v[2]; sync();
+  });
+  sync();
 }
 function openProject(id) { go('editor', id); }
 
@@ -615,7 +653,10 @@ function tabFrame() {
   b.innerHTML = `<div class="sec-t">Раскладка</div>
     <div class="lay">${[['blur', 'Размытый фон'], ['crop', 'Кроп'], ['split', 'Игра + вебка'], ['original', 'Оригинал']].map(x =>
     `<button data-l="${x[0]}" class="${L.mode === x[0] ? 'on' : ''}"><span class="mini">${mini[x[0]]}</span>${x[1]}</button>`).join('')}</div>
-    <div class="stack" style="margin-top:16px" id="lopts"></div><div id="fextra"></div>`;
+    <div class="stack" style="margin-top:16px" id="lopts"></div>
+    <div class="sec-t" style="margin-top:20px">${ic('eye', 13)}Скрыть надписи на видео</div>
+    <div class="stack" id="covbox"></div><div id="fextra"></div>`;
+  drawCoverBox(L);
   frameExtras($('#fextra'));
   $$('[data-l]', b).forEach(x => x.onclick = () => { L.mode = x.dataset.l; saveLook(); tabFrame(); drawRects(); });
   const o = $('#lopts');
@@ -628,16 +669,16 @@ function tabFrame() {
   if (L.mode === 'split') o.innerHTML = `<button class="btn pri" id="fcam">${ic('target', 15)}Найти вебку автоматически</button>
     <p class="hint">Программа ищет лицо стримера и ставит рамку <b style="color:var(--hot)">ВЕБКА</b> по краям окна камеры. Рамки можно поправить вручную: перетащите на видео слева, уголок — размер.</p>
     <label class="tg"><span class="sw"><input type="checkbox" id="camauto" ${L.cam_auto ? 'checked' : ''}><i></i></span>Искать вебку в каждом клипе <span class="sub">если камера двигается</span></label>` +
+    `<div class="field"><label>Вебка в ролике</label><div class="seg" id="camtopv"><button data-v="0" class="${!L.cam_top ? 'on' : ''}">Снизу</button><button data-v="1" class="${L.cam_top ? 'on' : ''}">Сверху</button></div></div>` +
     sl('split_ratio', 'Высота игры', 0.3, 0.75, 0.01, L.split_ratio || 0.62, v => Math.round(v * 100) + '%') +
-    `<label class="tg"><span class="sw"><input type="checkbox" id="camtop" ${L.cam_top ? 'checked' : ''}><i></i></span>Вебка сверху</label>
-     <button class="btn sm" id="rstr">${ic('refresh', 14)}Сбросить рамки</button>`;
+    `<button class="btn sm" id="rstr">${ic('refresh', 14)}Сбросить рамки</button>`;
   if (L.mode === 'original') o.innerHTML = `<p class="hint">Клип сохранится в исходном формате (горизонтально). Реклама и субтитры применяются.</p>`;
   $$('input[type=range]', o).forEach(r => {
     const upd = () => { r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%'); };
     upd();
     r.oninput = () => { L[r.dataset.k] = +r.value; $('#v_' + r.dataset.k).textContent = r.dataset.k === 'zoom' ? (+r.value).toFixed(2) + '×' : Math.round(r.value * 100) + '%'; upd(); saveLook(); };
   });
-  if ($('#camtop')) $('#camtop').onchange = e => { L.cam_top = e.target.checked; saveLook(); };
+  $$('#camtopv button').forEach(b => b.onclick = () => { L.cam_top = b.dataset.v === '1'; $$('#camtopv button').forEach(q => q.classList.toggle('on', q === b)); E.dirty = true; saveLook(); });
   if ($('#camauto')) $('#camauto').onchange = e => { L.cam_auto = e.target.checked; saveLook(); };
   if ($('#fcam')) $('#fcam').onclick = () => findCam(false);
   if ($('#rstr')) $('#rstr').onclick = () => {
@@ -645,6 +686,20 @@ function tabFrame() {
   };
   // first time «Игра + вебка»: the default corner box is almost never the webcam — look for it right away
   if (L.mode === 'split' && !L.cam_found && L.cam_auto === undefined) findCam(true);
+}
+// «Скрыть надписи»: a box on the source video that is blurred before the 9:16 layout (streamer's own captions…)
+const COVER_PRESETS = { bottom: { x: 0.1, y: 0.8, w: 0.8, h: 0.15 }, top: { x: 0.1, y: 0.04, w: 0.8, h: 0.14 } };
+function drawCoverBox(L) {
+  const el = $('#covbox'); if (!el) return;
+  const c = L.cover || {};
+  el.innerHTML = `<label class="tg"><span class="sw"><input type="checkbox" id="coven" ${c.enabled ? 'checked' : ''}><i></i></span>Размыть область <span class="sub">субтитры стримера, чат, донаты</span></label>
+    ${c.enabled ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-cp="bottom">${ic('minus', 13)}Внизу кадра</button><button class="btn sm" data-cp="top">${ic('minus', 13)}Вверху кадра</button></div>
+    <p class="hint">Рамку <b style="color:#FFCB7A">СКРЫТЬ</b> можно двигать и тянуть за уголок прямо на видео слева.</p>` : ''}`;
+  $('#coven').onchange = e => {
+    L.cover = Object.assign({ ...COVER_PRESETS.bottom }, L.cover || {}, { enabled: e.target.checked });
+    saveLook(); drawRects(); drawCoverBox(L); E.dirty = true;
+  };
+  $$('[data-cp]', el).forEach(b => b.onclick = () => { L.cover = { ...COVER_PRESETS[b.dataset.cp], enabled: true }; saveLook(); drawRects(); E.dirty = true; });
 }
 async function findCam(silent) {
   const L = curLayout(), b = $('#fcam');
@@ -667,7 +722,12 @@ async function findCam(silent) {
 function drawRects() {
   const box = $('#rects');
   if (!box || !E) return;
-  if (curLayout().mode !== 'split') { box.innerHTML = ''; return; }
+  const Lc = curLayout(), split = Lc.mode === 'split', cov = Lc.cover?.enabled;
+  // projects made by Autoclips / older versions may lack a box — never let a missing one break the editor
+  if (!Lc.game) Lc.game = { x: 0, y: 0, w: 1, h: 1 };
+  if (!Lc.cam) Lc.cam = { x: 0, y: 0.62, w: 0.27, h: 0.38 };
+  if (cov && Lc.cover.w == null) Object.assign(Lc.cover, COVER_PRESETS.bottom, { enabled: true });
+  if (!split && !cov) { box.innerHTML = ''; return; }
   const v = E.v;
   const pr = $('#player').getBoundingClientRect(), vr = v.getBoundingClientRect();
   const ox = vr.left - pr.left, oy = vr.top - pr.top, W = vr.width, H = vr.height;
@@ -675,7 +735,7 @@ function drawRects() {
     const R = curLayout()[k];
     return `<div class="rect ${cls}" data-k="${k}" style="left:${ox + R.x * W}px;top:${oy + R.y * H}px;width:${R.w * W}px;height:${R.h * H}px"><span>${label}</span><i class="hd"></i></div>`;
   };
-  box.innerHTML = mk('game', 'g', 'ИГРА') + mk('cam', 'c', 'ВЕБКА');
+  box.innerHTML = (split ? mk('game', 'g', 'ИГРА') + mk('cam', 'c', 'ВЕБКА') : '') + (cov ? mk('cover', 'k', 'СКРЫТЬ') : '');
   $$('.rect', box).forEach(el => el.onmousedown = e => {
     e.preventDefault();
     const R = curLayout()[el.dataset.k], sx = e.clientX, sy = e.clientY, o = { ...R }, rs = e.target.classList.contains('hd');
@@ -695,9 +755,23 @@ function drawRects() {
 }
 
 /* ---- live 9:16 preview */
+// «Скрыть надписи»: the same area the renderer blurs (core/render.py, cover) — returns a canvas to draw from
+function coverSrc(v, L) {
+  const c0 = L && L.cover;
+  if (!c0 || !c0.enabled || !v.videoWidth) return v;
+  const sc = Math.min(1, 960 / v.videoWidth), w = Math.round(v.videoWidth * sc), h = Math.round(v.videoHeight * sc);
+  const c = coverSrc._c || (coverSrc._c = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d');
+  g.filter = 'none'; g.drawImage(v, 0, 0, w, h);
+  const x = c0.x * w, y = c0.y * h, cw = c0.w * w, ch = c0.h * h;
+  g.save(); g.beginPath(); g.rect(x, y, cw, ch); g.clip(); g.filter = 'blur(16px) brightness(0.96)';
+  g.drawImage(v, 0, 0, w, h); g.restore();
+  return c;
+}
 function drawLayout(g, v, W, H, L) {
   g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
-  const vw = v.videoWidth, vh = v.videoHeight;
+  const vw = v.videoWidth || v.width || 0, vh = v.videoHeight || v.height || 0;
   if (!vw) { g.fillStyle = 'rgba(255,255,255,.2)'; g.font = '600 22px Inter'; g.textAlign = 'center'; g.fillText('Загрузка видео…', W / 2, H / 2); g.textAlign = 'start'; return; }
   const cover = (sx, sy, sw, sh, dx, dy, dw, dh) => {
     const r = Math.max(dw / sw, dh / sh), cw = dw / r, ch = dh / r;
@@ -712,7 +786,8 @@ function drawLayout(g, v, W, H, L) {
   } else if (L.mode === 'split') {
     const r = clamp(L.split_ratio || .62, .2, .8), gh = H * r, ch = H - gh;
     const parts = L.cam_top ? [['cam', 0, ch], ['game', ch, gh]] : [['game', 0, gh], ['cam', gh, ch]];
-    parts.forEach(([k, y, h]) => { const R = L[k]; cover(R.x * vw, R.y * vh, R.w * vw, R.h * vh, 0, y, W, h); });
+    const DEF = { game: { x: 0, y: 0, w: 1, h: 1 }, cam: { x: 0, y: 0.62, w: 0.27, h: 0.38 } };
+    parts.forEach(([k, y, h]) => { const R = L[k] || DEF[k]; cover(R.x * vw, R.y * vh, R.w * vw, R.h * vh, 0, y, W, h); });
   } else {
     // blurred background: draw into a tiny canvas and upscale — same look, ~40× cheaper than blur() at full size
     const bw = 68, bh = Math.round(bw * H / W);
@@ -742,7 +817,8 @@ function drawTitle(g, W, H, v, mm) {
   let seams = [];
   const L = E.layout;
   if (L.mode === 'blur' && v.videoWidth) { const fh = Math.min(H, W * (L.zoom || 1) * v.videoHeight / v.videoWidth), top = (H - fh) / 2; if (top > 4) seams = [top, top + fh]; }
-  const y = T.position === 'top' ? (seams.length ? seams[0] / 2 : H * 0.12) : (seams.length ? seams[1] + (H - seams[1]) * 0.62 : H * 0.88);
+  let y = T.position === 'top' ? (seams.length ? seams[0] / 2 : H * 0.12) : (seams.length ? seams[1] + (H - seams[1]) * 0.62 : H * 0.88);
+  if (L.mode === 'split') y = L.cam_top ? H * 0.93 : H * 0.07; // in the game part, not over the webcam (core/render.py split_title_y)
   const size = (T.size || 72) * H / 1920;
   // the shadowed text is rasterised once into a buffer and only copied per frame (shadowBlur is costly on the GPU)
   const key = [text, T.style, T.color, T.font, size, W].join('|');
@@ -786,14 +862,47 @@ function mediaFor(a) {
   if (!isImg) { el.muted = true; el.loop = true; el.playsInline = true; el.play().catch(() => { }); }
   return { el, img: isImg, cache: null, cacheKey: '' };
 }
-function adOccurrences(a, dur) {
+// same rules as core/render.py ad_occurrences / plan_ads — keep them in step
+function adOccurrences(a, dur, len) {
   if (a.enabled === false) return [];
   if (a.mode === 'insert' && a.anchor === 'end') return [dur];
-  const st = Math.max(0, +a.start || 0), out = [];
-  if (a.repeat) {
+  if (a.whole && a.mode !== 'insert') return [0];
+  const L = Math.min(dur, Math.max(0.1, len ?? (+a.duration || 5))), last = Math.max(0, dur - L);
+  const when = a.when || 'time';
+  const st = when === 'start' ? Math.min(0.3, last) : when === 'middle' ? last / 2 : when === 'end' ? Math.max(0, last - 0.3) : Math.max(0, +a.start || 0);
+  const out = [];
+  if (a.repeat && (when === 'time' || when === 'start')) {
     const step = Math.max(1, +a.interval || 60), n = +a.max_count || 0;
     for (let t = st; t < dur - 0.05 && (!n || out.length < n) && out.length < 500; t += step) out.push(t);
-  } else if (st < dur) out.push(st);
+  } else if (st < dur - 0.05) out.push(st);
+  if (!out.length && a.mode !== 'insert') out.push(last); // short clip: show it at the end instead of never
+  return out;
+}
+function adHeight(a, media, W, H) {
+  const el = media?.el; const nw = media ? (media.img ? el.naturalWidth : el.videoWidth) : 0, nh = media ? (media.img ? el.naturalHeight : el.videoHeight) : 0;
+  return nw && nh ? Math.min(1, (a.scale || 0.62) * W * nh / nw / H) : 0.12;
+}
+function planAds(list, dur, lenOf, hOf) {
+  const out = {}, busy = [];
+  const first = a => adOccurrences(a, dur, lenOf(a))[0] ?? 1e9;
+  for (const a of [...list].sort((p, q) => first(p) - first(q))) {
+    const L = lenOf(a) || 5, h = hOf(a) || 0.12;
+    let y = a.y ?? 0.15, times = adOccurrences(a, dur, L);
+    if (a.whole) { out[a.id] = { times, y }; busy.push([0, dur, y - h / 2, y + h / 2]); continue; }
+    const clash = (t, yy) => busy.filter(b => t < b[1] - 0.05 && t + L > b[0] + 0.05 && yy - h / 2 < b[3] && yy + h / 2 > b[2]);
+    const hit = times.length ? clash(times[0], y) : [];
+    if (hit.length) {
+      const t2 = Math.max(...hit.map(b => b[1])) + 0.3;
+      if (t2 + L <= dur + 0.05 && !clash(t2, y).length) { const d = t2 - times[0]; times = times.map(t => t + d).filter(t => t < dur - 0.05); }
+      else {
+        const cand = [...new Set([...hit.map(b => Math.min(0.95 - h / 2, Math.max(b[3] + h / 2 + 0.01, 0.05 + h / 2))),
+          ...hit.map(b => Math.max(0.05 + h / 2, Math.min(b[2] - h / 2 - 0.01, 0.95 - h / 2)))])].sort((p, q) => Math.abs(p - y) - Math.abs(q - y));
+        const ok = cand.find(yy => !clash(times[0], yy).length); if (ok != null) y = ok;
+      }
+    }
+    times.forEach(t => busy.push([t, t + L, y - h / 2, y + h / 2]));
+    out[a.id] = { times, y };
+  }
   return out;
 }
 function adLen(a, media, dur) {
@@ -802,9 +911,9 @@ function adLen(a, media, dur) {
   if (media && !media.img && media.el.duration) return d > 0 ? Math.min(d, media.el.duration) : media.el.duration;
   return d > 0 ? d : 5;
 }
-function adAlpha(a, rel, dur, media) {
+function adAlpha(a, rel, dur, media, times) {
   const len = adLen(a, media, dur);
-  const occ = a.whole ? [0] : adOccurrences(a, dur);
+  const occ = times || (a.whole ? [0] : adOccurrences(a, dur, len));
   for (const t of occ) {
     if (rel >= t && rel < t + len) {
       const lt = rel - t, fi = a.static ? 0 : (+a.fade_in || 0), fo = a.static ? 0 : (+a.fade_out || 0);
@@ -869,11 +978,12 @@ function drawAdOn(g, a, media, W, H, al) {
   return { x, y, w, h };
 }
 function drawAds(g, W, H, rel, dur) {
-  for (const a of S.ads) {
-    if (a.enabled === false || a.mode === 'insert') continue;
-    const media = E.adMedia[a.id]; if (!media) continue;
-    const r = adAlpha(a, rel, dur, media);
-    if (r) drawAdOn(g, a, media, W, H, r.al);
+  const list = S.ads.filter(a => a.enabled !== false && a.mode !== 'insert' && E.adMedia[a.id]);
+  const plan = planAds(list, dur, a => adLen(a, E.adMedia[a.id], dur), a => adHeight(a, E.adMedia[a.id], W, H));
+  for (const a of list) {
+    const media = E.adMedia[a.id], p = plan[a.id];
+    const r = adAlpha(a, rel, dur, media, p.times);
+    if (r) drawAdOn(g, p.y !== (a.y ?? 0.15) ? { ...a, y: p.y } : a, media, W, H, r.al);
   }
 }
 
@@ -996,7 +1106,7 @@ function pageDownload(m) {
 // channel link → AI picks the best clips of a period (no repeats) → download, cut, title, subtitles, banners, render
 function pageAuto(m) {
   const A = S.auto || (S.auto = { url: '', period: 'month', count: 5, max: 60, subs: true, title: true, ads: true, layout: S.settings.layout?.mode || 'blur',
-    accounts: new Set(), scan: null, sel: new Set() });
+    accounts: new Set(), scan: null, sel: new Set(), cam_top: false, sub_place: 'auto', cover: false, cover_at: 'bottom', review: true, face: null });
   const accs = (S.accounts || []).filter(a => a.enabled !== false);
   const adsOn = (S.ads || []).filter(a => a.enabled !== false).length;
   const PER = [['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц'], ['6m', '6 месяцев'], ['year', 'Год'], ['all', 'Всё время']];
@@ -1016,13 +1126,26 @@ function pageAuto(m) {
         <button class="btn sm ghost" id="ahist" title="Программа помнит, какие клипы уже сделаны, и не берёт их снова">${ic('refresh', 13)}Забыть сделанные</button></div></div>
     <div class="card"><h3>${ic('wand', 16)}Оформление</h3><div class="desc">Как будут выглядеть ролики</div><div class="stack">
       <div class="field"><label>Кадр 9:16</label><select class="inp" id="alay">${[['blur', 'Размытый фон'], ['crop', 'Кроп по центру'], ['split', 'Игра + вебка'], ['original', 'Оригинал']].map(x => `<option value="${x[0]}" ${A.layout === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+      <div id="asplit" class="stack ${A.layout === 'split' ? '' : 'hidden'}">
+        <div class="field"><label>Вебка в ролике</label><div class="seg" id="acamtop"><button data-v="0" class="${!A.cam_top ? 'on' : ''}">Снизу</button><button data-v="1" class="${A.cam_top ? 'on' : ''}">Сверху</button></div></div>
+        <div class="field"><label>Лицо стримера <span class="muted">— чтобы точно найти его вебку</span></label>
+          <div class="facez ${A.face ? 'has' : ''}" id="aface" tabindex="0" title="Кликните и нажмите Ctrl+V, перетащите картинку или нажмите +">
+            ${A.face ? `<img src="${esc(A.face.url)}" alt=""><button class="btn sm icon" id="afacex" title="Убрать">${ic('x', 13)}</button>` : `<button class="btn sm icon" id="afaceadd" title="Выбрать файл">${ic('plus', 15)}</button><span>Скриншот с лицом: кликните сюда и нажмите <b>Ctrl+V</b>, перетащите картинку или нажмите <b>+</b></span>`}</div></div>
+      </div>
       <label class="tg"><span class="sw"><input type="checkbox" id="asubs" ${A.subs ? 'checked' : ''}><i></i></span>Субтитры <span class="sub">распознает речь</span></label>
+      <div class="field ${A.subs ? '' : 'hidden'}" id="asubpw"><label>Где субтитры</label><div class="seg wrap" id="asubp">${[['auto', 'Авто'], ['top', 'Сверху'], ['middle', 'По центру'], ['bottom', 'Снизу']].map(x =>
+        `<button data-v="${x[0]}" class="${A.sub_place === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+        <span class="hint">«Авто» в «Игра + вебка» — на стыке игры и вебки, не на лице.</span></div>
+      <label class="tg"><span class="sw"><input type="checkbox" id="acov" ${A.cover ? 'checked' : ''}><i></i></span>Скрыть субтитры с видео <span class="sub">размыть надписи стримера</span></label>
+      <div class="seg ${A.cover ? '' : 'hidden'}" id="acovat"><button data-v="bottom" class="${A.cover_at === 'bottom' ? 'on' : ''}">Внизу кадра</button><button data-v="top" class="${A.cover_at === 'top' ? 'on' : ''}">Вверху кадра</button></div>
       <label class="tg"><span class="sw"><input type="checkbox" id="attl" ${A.title ? 'checked' : ''}><i></i></span>Заголовок от ИИ <span class="sub">о чём клип</span></label>
       <label class="tg"><span class="sw"><input type="checkbox" id="aads" ${A.ads ? 'checked' : ''}><i></i></span>Баннеры <span class="sub">${adsOn ? `включено: ${adsOn}` : 'нет включённых'}</span></label>
       ${adsOn ? '' : `<p class="hint" style="color:#FFCB7A">${ic('alert', 12)} Все баннеры выключены — включите нужные в разделе «Баннеры».</p>`}
       ${accs.length ? `<div class="field"><label>Раскидать по аккаунтам</label><div class="row wrap" style="gap:5px" id="aacc">
         ${accs.map(a => `<button class="btn sm ${A.accounts.has(a.id) ? 'pri' : ''}" data-a="${a.id}">${esc(a.name)}</button>`).join('')}</div></div>` : ''}
+      <label class="tg"><span class="sw"><input type="checkbox" id="arev" ${A.review ? 'checked' : ''}><i></i></span>Проверить перед рендером <span class="sub">поправить заголовки и субтитры</span></label>
     </div></div></div>
+    <div id="apend"></div>
     <div id="ares"></div>
     <div class="sec-t" style="margin-top:26px">Задачи</div><div id="ajobs"></div></div>`;
 
@@ -1045,7 +1168,79 @@ function pageAuto(m) {
   };
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'ролик' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ролика' : 'роликов';
   const opts = () => ({ count: A.count, max_len: A.max, min_len: 8, subs: A.subs, title: A.title, ads: A.ads, accounts: [...A.accounts],
-    layout: { ...(S.settings.layout || {}), mode: A.layout, cam_auto: A.layout === 'split' }, quality: S.settings.download?.quality || '1080' });
+    sub_place: A.sub_place, review: A.review,
+    layout: { ...(S.settings.layout || {}), mode: A.layout, cam_auto: A.layout === 'split', cam_top: A.cam_top, cam_ref: A.face?.path || null,
+      cover: A.cover ? { ...COVER_PRESETS[A.cover_at], enabled: true } : { enabled: false } },
+    quality: S.settings.download?.quality || '1080' });
+
+  // ---- face screenshot: Ctrl+V, drag & drop or «+»
+  const setFace = async file => {
+    if (!file || !/^image\//.test(file.type)) return toast('err', 'Нужна картинка (скриншот с лицом стримера)');
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    const r = await api.face_ref_save(b64, file.name || 'face.png');
+    if (!r.ok) return toast('err', r.error || 'Не получилось');
+    A.face = r; drawFace(); toast('ok', 'Лицо добавлено — вебку будем искать по нему');
+  };
+  const drawFace = () => {
+    const z = $('#aface'); if (!z) return;
+    z.classList.toggle('has', !!A.face);
+    z.innerHTML = A.face ? `<img src="${esc(A.face.url)}" alt=""><button class="btn sm icon" id="afacex" title="Убрать">${ic('x', 13)}</button>`
+      : `<button class="btn sm icon" id="afaceadd" title="Выбрать файл">${ic('plus', 15)}</button><span>Скриншот с лицом: кликните сюда и нажмите <b>Ctrl+V</b>, перетащите картинку или нажмите <b>+</b></span>`;
+    const add = $('#afaceadd'); if (add) add.onclick = e => { e.stopPropagation(); const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => setFace(i.files[0]); i.click(); };
+    const x = $('#afacex'); if (x) x.onclick = e => { e.stopPropagation(); A.face = null; drawFace(); };
+  };
+  const fz = $('#aface');
+  fz.addEventListener('paste', e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (it) { e.preventDefault(); setFace(it.getAsFile()); } });
+  ['dragenter', 'dragover'].forEach(ev => fz.addEventListener(ev, e => { e.preventDefault(); fz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => fz.addEventListener(ev, e => { e.preventDefault(); fz.classList.remove('over'); }));
+  fz.addEventListener('drop', e => setFace(e.dataTransfer?.files?.[0]));
+  fz.onclick = () => fz.focus();
+  drawFace();
+  // Ctrl+V anywhere on the page while «Игра + вебка» is chosen also works (focus does not have to be in the box)
+  if (pageAuto._paste) document.removeEventListener('paste', pageAuto._paste);
+  pageAuto._paste = e => {
+    if (!$('#aface') || A.layout !== 'split' || e.target.closest?.('input,textarea,#aface')) return;
+    const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (it) { e.preventDefault(); setFace(it.getAsFile()); }
+  };
+  document.addEventListener('paste', pageAuto._paste);
+
+  // ---- prepared clips waiting for a check: own title, subtitle text, open in the editor, render
+  const drawPend = async () => {
+    const el = $('#apend'); if (!el) return;
+    const list = await api.autoclip_pending();
+    A.pend = list;
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="row" style="margin:22px 0 10px;gap:10px"><div class="sec-t" style="margin:0">${ic('edit', 13)} Проверьте перед рендером · ${list.length}</div>
+      <span class="hint">Поправьте заголовок и текст субтитров. Вебку и остальное — кнопкой «В редактор».</span><div style="flex:1"></div>
+      <button class="btn pri" id="arendall">${ic('film', 16)}Отрендерить ${list.length} ${plural(list.length)}</button></div>
+      <div class="pendl">${list.map((c, i) => `<div class="pend card" data-i="${i}">
+        <div class="pth">${c.thumb_url ? `<img src="${esc(c.thumb_url)}" alt="">` : ''}<span class="dur">${fmtT(c.end - c.start)}</span></div>
+        <div class="pbd"><div class="field"><label>Заголовок на видео</label><input class="inp" data-f="title" value="${esc(c.title_text || c.title || '')}" placeholder="${esc(c.title || '')}"></div>
+          ${c.subs.length ? `<div class="field"><label>Субтитры <span class="muted">— только текст, время остаётся</span></label><div class="psubs">${c.subs.map((s, j) =>
+            `<div class="psub"><span class="kbd">${fmtT(s.s - c.start)}</span><input class="inp" data-s="${j}" value="${esc(s.text)}"></div>`).join('')}</div></div>` : '<span class="hint">Субтитров нет: речь не найдена или субтитры выключены</span>'}
+          <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-ed="${i}">${ic('edit', 13)}В редактор</button>
+            <button class="btn sm" data-r1="${i}">${ic('film', 13)}Отрендерить этот</button><div style="flex:1"></div>
+            <button class="btn sm danger" data-rm="${i}">${ic('trash', 13)}Убрать</button></div></div></div>`).join('')}</div>`;
+    $$('.pend', el).forEach(card => {
+      const c = list[+card.dataset.i];
+      const save = debounce(() => api.autoclip_update(c.pid, c.mid, { title_text: c.title_text || '', subs: c.subs }), 450); // one per clip
+      $('[data-f="title"]', card).oninput = e => { c.title_text = e.target.value; save(); };
+      $$('[data-s]', card).forEach(inp => inp.oninput = () => { c.subs[+inp.dataset.s].text = inp.value; save(); });
+    });
+    $$('[data-ed]', el).forEach(b => b.onclick = () => go('editor', list[+b.dataset.ed].pid));
+    $$('[data-rm]', el).forEach(b => b.onclick = async () => { const c = list[+b.dataset.rm]; await api.autoclip_discard(c.pid, c.mid, true); drawPend(); });
+    $$('[data-r1]', el).forEach(b => b.onclick = async () => { const c = list[+b.dataset.r1]; await api.autoclip_render([[c.pid, c.mid]]); toast('ok', 'Клип отправлен в рендер'); drawPend(); pollJobs(); });
+    $('#arendall').onclick = async () => { const n = await api.autoclip_render(null); toast('ok', `В рендер: **${n}** — готовые ролики появятся в **Видео\\fClipo\\Автоклипы**`); drawPend(); pollJobs(); };
+  };
+  // refresh the list when an autoclip job finishes (and only while this page is open)
+  clearInterval(pageAuto._timer);
+  let lastDone = S.jobs.filter(j => j.title.startsWith('Автоклипы') && j.status === 'done').length;
+  pageAuto._timer = setInterval(() => {
+    if (!$('#apend')) return clearInterval(pageAuto._timer);
+    const n = S.jobs.filter(j => j.title.startsWith('Автоклипы') && j.status === 'done').length;
+    if (n !== lastDone) { lastDone = n; drawPend(); }
+  }, 1500);
+  drawPend();
   const fmtV = v => v >= 1e6 ? (v / 1e6).toFixed(1) + ' млн' : v >= 1e3 ? Math.round(v / 1e3) + ' тыс' : String(v || 0);
   const ago = ts => { if (!ts) return ''; const d = Math.floor((Date.now() / 1000 - ts) / 86400); return d < 1 ? 'сегодня' : d < 31 ? d + ' дн. назад' : d < 365 ? Math.round(d / 30) + ' мес. назад' : Math.round(d / 365) + ' г. назад'; };
 
@@ -1069,7 +1264,7 @@ function pageAuto(m) {
     const items = A.scan ? A.scan.candidates.filter(c => A.sel.has(c.id)) : [];
     const o = opts(); if (items.length) o.count = items.length;
     await api.autoclip_run(url, items, o);
-    toast('ok', 'Автоклипы запущены — ролики появятся в папке **Видео\\fClipo\\Автоклипы**');
+    toast('ok', A.review ? 'Готовлю клипы — когда закончу, здесь появятся заголовки и субтитры для проверки' : 'Автоклипы запущены — ролики появятся в папке **Видео\\fClipo\\Автоклипы**');
     A.scan = null; A.sel = new Set(); drawRes(); pollJobs();
   };
   $('#aurl').oninput = () => { A.url = $('#aurl').value; A.scan = null; drawRes(); upd(); };
@@ -1078,8 +1273,13 @@ function pageAuto(m) {
   const setCnt = n => { A.count = clamp(Math.round(+n || 5), 1, 50); $('#acnt').value = A.count; $$('[data-n]', m).forEach(b => b.classList.toggle('pri', b.dataset.n == A.count)); upd(); };
   $('#acnt').onchange = e => setCnt(e.target.value);
   $$('[data-n]', m).forEach(b => b.onclick = () => setCnt(b.dataset.n));
-  $('#alay').onchange = e => A.layout = e.target.value;
-  $('#asubs').onchange = e => A.subs = e.target.checked;
+  $('#alay').onchange = e => { A.layout = e.target.value; $('#asplit').classList.toggle('hidden', A.layout !== 'split'); };
+  $$('#acamtop button').forEach(b => b.onclick = () => { A.cam_top = b.dataset.v === '1'; $$('#acamtop button').forEach(q => q.classList.toggle('on', q === b)); });
+  $$('#asubp button').forEach(b => b.onclick = () => { A.sub_place = b.dataset.v; $$('#asubp button').forEach(q => q.classList.toggle('on', q === b)); });
+  $('#acov').onchange = e => { A.cover = e.target.checked; $('#acovat').classList.toggle('hidden', !A.cover); };
+  $$('#acovat button').forEach(b => b.onclick = () => { A.cover_at = b.dataset.v; $$('#acovat button').forEach(q => q.classList.toggle('on', q === b)); });
+  $('#arev').onchange = e => A.review = e.target.checked;
+  $('#asubs').onchange = e => { A.subs = e.target.checked; $('#asubpw').classList.toggle('hidden', !A.subs); };
   $('#attl').onchange = e => A.title = e.target.checked;
   $('#aads').onchange = e => A.ads = e.target.checked;
   $$('#aacc [data-a]').forEach(b => b.onclick = () => { const id = b.dataset.a; A.accounts.has(id) ? A.accounts.delete(id) : A.accounts.add(id); b.classList.toggle('pri', A.accounts.has(id)); });
@@ -1204,8 +1404,8 @@ async function onJobFinished(j) {
 function newAd(path, probe) {
   const vid = probe.info.kind === 'video';
   return {
-    id: uid(), name: path.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/_[0-9a-f]{6}$/, ''), file: path, enabled: true, mode: 'overlay', rotate: true, static: true,
-    start: 15, duration: vid ? Math.round(probe.info.duration * 10) / 10 : 8, repeat: true, interval: 60, max_count: 0, whole: false,
+    id: uid(), name: path.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/_[0-9a-f]{6}$/, ''), file: path, enabled: true, mode: 'overlay', rotate: false, static: true,
+    when: 'start', start: 0, duration: vid ? Math.round(probe.info.duration * 10) / 10 : 8, repeat: false, interval: 60, max_count: 0, whole: false,
     x: 0.5, y: 0.16, scale: 0.62, opacity: 1, fade_in: 0.3, fade_out: 0.3, anchor: 'time', fit: 'blur',
     key: { enabled: false, color: '#00FF00', similarity: 0.3, blend: 0.1, despill: true }, audio: true, volume: 1, duck: 0.35,
     file_url: probe.file_url,
@@ -1248,7 +1448,6 @@ async function addAdsFromAssets(list) {
   for (const it of list) {
     const pr = await api.ad_probe(it.path);
     const a = newAd(it.path, pr);
-    if (/\.png$/i.test(it.path)) { a.repeat = true; }
     S.ads.push(a); S.adSel = a.id;
   }
   if (list.length) { saveAds(); drawAdList(); drawAdEditor(); toast('ok', `Добавлено: **${list.length}**`); }
@@ -1260,7 +1459,7 @@ async function pageAds(m) {
     <button class="btn" id="adpick">${ic('folder', 15)}Выбрать файл</button></div>
     <div class="ads"><div class="stack">
       <div class="dz" id="addz">${ic('upload', 22)}<b>Перетащите сюда PNG</b><span class="hint">или нажмите, чтобы выбрать. Подходят PNG с прозрачностью, JPG, GIF и видео</span></div>
-      <div class="row"><span class="sec-t" style="margin:4px 0 0">Ваши баннеры</span><div style="flex:1"></div><span class="hint" title="Баннеры «в ротации» чередуются: в каждом клипе свой">${ic('shuffle', 12)} ротация</span></div>
+      <div class="row"><span class="sec-t" style="margin:4px 0 0">Ваши баннеры</span><div style="flex:1"></div><span class="hint" title="Баннеры «по очереди» чередуются: в каждом клипе один из них">${ic('shuffle', 12)} по очереди</span></div>
       <div class="adlist" id="adl"></div></div>
     <div id="ade"></div></div></div></div>`;
   $('#addz').onclick = () => filePicker('image/*,video/*', addAdsFromAssets);
@@ -1276,7 +1475,8 @@ async function pageAds(m) {
 function adSummary(a) {
   if (a.mode === 'insert') return a.anchor === 'end' ? 'Вставка в конце' : `Вставка с ${fmtT(a.start)}${a.repeat ? ` · каждые ${a.interval} с` : ''}`;
   if (a.whole) return 'Весь ролик · логотип';
-  return `С ${fmtT(a.start)} · ${a.duration} с${a.repeat ? ` · каждые ${a.interval} с${a.max_count ? ` ×${a.max_count}` : ''}` : ''}`;
+  const w = { start: 'С начала', middle: 'В середине', end: 'В конце' }[a.when];
+  return `${w || 'С ' + fmtT(a.start)} · ${a.duration} с${a.repeat && a.when !== 'middle' && a.when !== 'end' ? ` · каждые ${a.interval} с${a.max_count ? ` ×${a.max_count}` : ''}` : ''}`;
 }
 function drawAdList() {
   const el = $('#adl');
@@ -1285,7 +1485,7 @@ function drawAdList() {
     const img = /\.(png|jpe?g|webp|bmp|gif)$/i.test(a.file);
     return `<div class="aditem ${a.id === S.adSel ? 'on' : ''}" data-id="${a.id}"><div class="th">${a.file_url ? (img ? `<img src="${a.file_url}">` : `<video src="${a.file_url}" muted></video>`) : ic('alert', 18)}</div>
     <div style="flex:1;min-width:0"><b>${esc(a.name)}</b><div class="s">${a.missing ? '<span style="color:var(--err)">файл не найден</span>' : esc(adSummary(a))}</div>
-    <div class="s" style="margin-top:2px">${a.rotate && !a.whole && a.mode !== 'insert' ? `<span class="chip">${ic('shuffle', 10)}ротация</span>` : '<span class="chip">всегда</span>'}</div></div>
+    <div class="s" style="margin-top:2px">${a.rotate && !a.whole && a.mode !== 'insert' ? `<span class="chip">${ic('shuffle', 10)}по очереди</span>` : '<span class="chip">в каждом клипе</span>'}</div></div>
     <label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-en="${a.id}" ${a.enabled !== false ? 'checked' : ''}><i></i></label></div>`;
   }).join('');
   el.onclick = e => { const it = e.target.closest('.aditem'); if (it) { S.adSel = it.dataset.id; drawAdList(); drawAdEditor(); } };
@@ -1311,8 +1511,9 @@ function drawAdEditor() {
         <div class="row" style="margin-top:12px"><div class="seg" id="admode"><button data-v="overlay" class="${ov ? 'on' : ''}">${ic('layers', 14)} Поверх видео</button>
         <button data-v="insert" class="${!ov ? 'on' : ''}">${ic('scissors', 14)} Вставка в ролик</button></div><div style="flex:1"></div>
         <button class="btn sm" id="adfile">${ic('folder', 14)}Сменить файл</button></div>
-        ${ov && !a.whole ? `<label class="tg" style="margin-top:14px"><span class="sw"><input type="checkbox" id="adrot" ${a.rotate ? 'checked' : ''}><i></i></span>${ic('shuffle', 14)}В ротации
-          <span class="sub">вкл — баннеры чередуются (по одному на клип). Выкл — этот баннер есть в КАЖДОМ клипе, вместе с другими (например, один сверху, второй посередине)</span></label>` : ''}
+        ${ov && !a.whole ? `<div class="field" style="margin-top:14px"><label>В каких клипах</label><div class="seg" id="adrotv">
+          <button data-v="0" class="${!a.rotate ? 'on' : ''}">${ic('check', 13)}В каждом клипе</button><button data-v="1" class="${a.rotate ? 'on' : ''}">${ic('shuffle', 13)}По очереди с другими</button></div>
+          <p class="hint" style="margin-top:6px">${a.rotate ? 'Баннеры «по очереди» чередуются: в каждом клипе только один из них. Остальные клипы получат другой.' : 'Этот баннер будет в каждом клипе. Если два баннера совпадут по времени и месту, второй подождёт, пока исчезнет первый.'}</p></div>` : ''}
         ${a.missing ? `<p style="color:var(--err);margin-top:8px;font-size:12.5px">Файл не найден: ${esc(a.file)}</p>` : ''}</div>
 
       <div class="card"><h3>${ic('clock', 16)}Расписание</h3><div class="desc">Время считается от начала каждого клипа</div><div class="stack">
@@ -1321,7 +1522,10 @@ function drawAdEditor() {
             <span class="sub">кадр замирает, звук ролика глушится, после рекламы видео продолжается</span></label>` : ''}` :
       `<div class="seg" id="adanch"><button data-v="time" class="${a.anchor !== 'end' ? 'on' : ''}">По времени</button><button data-v="end" class="${a.anchor === 'end' ? 'on' : ''}">В конце ролика</button></div>`}
         <div id="schedf" class="${(ov && a.whole) || (!ov && a.anchor === 'end') ? 'hidden' : ''} stack">
-        <div class="grid3"><div class="field"><label>Первый показ</label><input class="inp" id="adst" value="${fmtT(a.start)}"></div>
+        ${ov ? `<div class="field"><label>Когда показывать</label><div class="seg wrap" id="adwhen">${[['start', 'С начала'], ['middle', 'В середине'], ['end', 'В конце'], ['time', 'Своё время']].map(x =>
+          `<button data-v="${x[0]}" class="${(a.when || 'time') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+          <p class="hint" style="margin-top:6px">Считается для каждого клипа отдельно. Если клип короче, чем «своё время», баннер покажется в конце клипа.</p></div>` : ''}
+        <div class="grid3"><div class="field ${ov && (a.when || 'time') !== 'time' ? 'hidden' : ''}" id="adstf"><label>Первый показ</label><input class="inp" id="adst" value="${fmtT(a.start)}"></div>
           ${ov ? `<div class="field"><label>Длительность, с</label><input class="inp" id="addur" type="number" min="0.5" step="0.5" value="${a.duration}"></div>` : '<div></div>'}
           <div></div></div>
         <label class="tg"><span class="sw"><input type="checkbox" id="adrep" ${a.repeat ? 'checked' : ''}><i></i></span>${ic('repeat', 15)}Повторять</label>
@@ -1386,7 +1590,8 @@ function bindAdEditor(a) {
   $('#adint').oninput = e => { a.interval = Math.max(5, +e.target.value || 60); ch(); };
   $('#admax').oninput = e => { a.max_count = Math.max(0, +e.target.value | 0); ch(); };
   $$('#adpos [data-p]').forEach(b => b.onclick = () => { const [x, y] = b.dataset.p.split(',').map(Number); a.x = x; a.y = y; $$('#adpos button').forEach(q => q.classList.toggle('on', q === b)); ch(false); });
-  if ($('#adrot')) $('#adrot').onchange = e => { a.rotate = e.target.checked; ch(); };
+  $$('#adrotv button').forEach(b => b.onclick = () => { a.rotate = b.dataset.v === '1'; ch(); drawAdEditor(); });
+  $$('#adwhen button').forEach(b => b.onclick = () => { a.when = b.dataset.v; ch(); drawAdEditor(); });
   if ($('#adstatic')) $('#adstatic').onchange = e => { a.static = e.target.checked; $('#adfades').classList.toggle('hidden', a.static); ch(false); };
   $$('.adedit input[type=range][data-k]').forEach(r => {
     const keyField = ['similarity', 'blend'].includes(r.dataset.k);

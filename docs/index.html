@@ -4,321 +4,314 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fClipo — клипы из стримов</title>
-<meta name="description" content="fClipo превращает стримы и видео в вертикальные клипы 9:16: находит лучшие моменты, ставит субтитры, заголовки и баннеры. Бесплатно для Windows.">
+<meta name="description" content="fClipo превращает стримы и видео в вертикальные клипы 9:16: находит лучшие моменты, ставит субтитры, заголовки и баннеры. Бесплатно для Windows, открытый код.">
+<meta name="theme-color" content="#0b0d13">
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 <style>
-  :root {
-    --paper: #f3f2ee; --ink: #121212; --ink2: #5f5e5a; --line: #d9d7d0; --accent: #ff4d17;
-    --sans: Onest, system-ui, "Segoe UI", sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-  a { color: inherit; }
-  img { display: block; max-width: 100%; height: auto; }
-  .w { width: min(1200px, 100% - 48px); margin: 0 auto; }
-  .mono { font-family: var(--mono); font-size: 12.5px; letter-spacing: .02em; text-transform: uppercase; color: var(--ink2); }
-
-  /* top */
-  header { border-bottom: 1px solid var(--line); }
-  header .w { display: flex; align-items: center; height: 64px; gap: 28px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -.02em; text-decoration: none; }
-  .logo img { width: 26px; height: 26px; border-radius: 7px; }
-  header nav { display: flex; gap: 26px; margin-left: auto; }
-  header nav a { text-decoration: none; font-size: 15px; color: var(--ink2); }
-  header nav a:hover { color: var(--ink); }
-
-  /* buttons */
-  .b { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 26px; border-radius: 999px; font: 500 16px var(--sans);
-       text-decoration: none; background: var(--ink); color: var(--paper); border: 1px solid var(--ink); transition: background .2s, color .2s; white-space: nowrap; }
-  .b:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .b.ghost { background: transparent; color: var(--ink2); border-color: var(--line); cursor: default; }
-  .b.ghost:hover { background: transparent; color: var(--ink2); border-color: var(--line); }
-  .b.sm { height: 38px; padding: 0 18px; font-size: 14.5px; }
-  .b svg { width: 17px; height: 17px; flex: none; }
-
   /* hero */
-  .hero { padding: 88px 0 56px; }
-  .hero .mono { display: flex; align-items: center; gap: 10px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-  h1 { font-weight: 500; font-size: clamp(46px, 8.4vw, 118px); line-height: .96; letter-spacing: -.055em; margin: 28px 0 0; }
-  h1 em { font-style: normal; color: var(--ink2); }
-  .hero-row { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; margin-top: 44px; }
-  .hero-row p { font-size: 20px; line-height: 1.45; color: var(--ink2); max-width: 520px; margin: 0; }
-  .hero-row p b { color: var(--ink); font-weight: 500; }
-  .cta { display: flex; gap: 10px; flex-wrap: wrap; }
-  .shot { margin-top: 64px; border-radius: 14px; overflow: hidden; background: #0b0b0f; box-shadow: 0 1px 0 var(--line), 0 30px 60px -40px rgba(0,0,0,.45); }
+  .hero { text-align: center; padding: 80px 0 0; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(20,24,36,.7);
+    font-size: 13.5px; color: var(--tx2); text-decoration: none; transition: border-color .25s, color .25s; }
+  .pill:hover { border-color: #3f4766; color: var(--tx); }
+  .pill b { font-weight: 600; font-size: 12px; color: var(--acc-ink); background: var(--acc); border-radius: 999px; padding: 2px 9px; }
+  .pill svg { width: 14px; height: 14px; transition: transform .3s var(--ease); }
+  .pill:hover svg { transform: translateX(3px); }
+  .hero h1 { font-size: clamp(36px, 6.2vw, 76px); line-height: 1.04; margin: 26px auto 22px; max-width: 980px; font-weight: 500; letter-spacing: -.035em; }
+  .hero h1 em { font-style: normal; color: var(--acc); }
+  .hero .lead { font-size: 18.5px; color: var(--tx2); max-width: 620px; margin: 0 auto 32px; }
+  .hero .lead b { color: var(--tx); font-weight: 500; }
+  .cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .plats { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  .plat { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--bg2); font-size: 13.5px; font-weight: 500; }
+  .plat i { width: 7px; height: 7px; border-radius: 50%; }
+  .plat.more { color: var(--tx3); font-weight: 400; }
 
-  /* sections */
-  section { padding: 104px 0 0; }
-  .head { display: grid; grid-template-columns: 220px 1fr; gap: 40px; border-top: 1px solid var(--ink); padding-top: 22px; margin-bottom: 56px; }
-  h2 { font-weight: 500; font-size: clamp(32px, 4.6vw, 58px); line-height: 1.02; letter-spacing: -.045em; margin: 0; max-width: 820px; }
+  /* showcase: the app window leans back and straightens as you scroll */
+  .show { position: relative; margin: 64px auto 0; max-width: 1060px; perspective: 1600px; }
+  .win { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line2); background: #07080c;
+    transform: rotateX(var(--tilt, 14deg)) scale(var(--sc, .96)); transform-origin: 50% 0; transition: transform .15s linear;
+    box-shadow: 0 60px 120px -50px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.02); }
+  .win .bar { height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: var(--card2); border-bottom: 1px solid var(--line); }
+  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line2); }
+  .win .bar span { margin-left: 8px; font-size: 12px; color: var(--tx3); }
+  .phone { position: absolute; left: -3%; bottom: -8%; width: 19%; aspect-ratio: 240 / 428; border-radius: 22px; overflow: hidden; background: #07080c;
+    border: 1px solid var(--line2); box-shadow: 0 40px 80px -30px rgba(0,0,0,.95); animation: float 8s ease-in-out infinite; }
+  .phone img { position: absolute; width: 600%; max-width: none; left: -307.5%; top: -16.8%; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .chip { position: absolute; right: -2%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: rgba(20,24,36,.92);
+    border: 1px solid var(--line2); backdrop-filter: blur(8px); box-shadow: 0 30px 60px -30px #000; font-size: 13.5px; white-space: nowrap; animation: float 9s ease-in-out infinite; }
+  .chip .d { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: rgba(165,156,245,.14); color: var(--acc); flex: none; }
+  .chip .d svg { width: 16px; height: 16px; }
+  .chip small { display: block; color: var(--tx3); font-size: 12px; }
+  .chip.c1 { top: 22%; animation-delay: -2s; } .chip.c2 { top: 52%; animation-delay: -5s; }
 
-  /* features — numbered list */
-  .list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; margin-left: 260px; }
-  .item { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 24px 0 26px; border-top: 1px solid var(--line); }
-  .item .mono { padding-top: 5px; }
-  .item h3 { font-weight: 500; font-size: 21px; letter-spacing: -.02em; margin: 0 0 6px; }
-  .item p { margin: 0; color: var(--ink2); font-size: 16px; }
+  /* facts */
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-top: 110px; }
+  .facts div { background: var(--bg); padding: 24px 22px; }
+  .facts b { display: block; font-family: var(--head); font-weight: 500; font-size: 15px; margin-bottom: 4px; }
+  .facts span { font-size: 14px; color: var(--tx3); }
 
-  /* screens */
-  .tabs { display: flex; gap: 28px; flex-wrap: wrap; margin: 0 0 22px 260px; }
-  .tabs button { all: unset; cursor: pointer; font-size: 16px; color: var(--ink2); padding-bottom: 6px; border-bottom: 1.5px solid transparent; transition: color .2s, border-color .2s; }
-  .tabs button:hover { color: var(--ink); }
-  .tabs button.on { color: var(--ink); border-color: var(--accent); }
-  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  .gal { position: relative; aspect-ratio: 1440 / 900; border-radius: 14px; overflow: hidden; background: #0b0b0f; }
-  .gal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
-  .gal img.on { opacity: 1; }
-  .cap { display: grid; grid-template-columns: 260px 1fr; margin-top: 16px; color: var(--ink2); }
-  .cap span:first-child { font-family: var(--mono); font-size: 12.5px; padding-top: 3px; }
+  /* feature rows */
+  .rows { display: grid; gap: 22px; }
+  .row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0; align-items: stretch; background: var(--card); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+  .row.flip { grid-template-columns: 1.25fr 1fr; }
+  .row.flip .txt { order: 2; }
+  .row .txt { padding: 44px 42px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .row .txt h3 { font-size: 26px; margin: 4px 0 0; line-height: 1.2; }
+  .row .txt p { margin: 0; color: var(--tx2); font-size: 16px; }
+  .row ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--tx2); font-size: 15px; }
+  .row li { display: flex; gap: 10px; align-items: flex-start; }
+  .row li::before { content: ""; flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%;
+    background: rgba(165,156,245,.15) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a59cf5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8'/%3E%3C/svg%3E") center/11px no-repeat; }
+  .row .pic { position: relative; min-height: 360px; background: #07080c; overflow: hidden; border-left: 1px solid var(--line); }
+  .row.flip .pic { border-left: 0; border-right: 1px solid var(--line); }
+  .row .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.4s var(--ease); }
+  .row:hover .pic img { transform: scale(1.035); }
+  .p-auto img { object-position: 50% 95%; } .p-ed img { object-position: 35% 20%; } .p-dl img { object-position: 60% 85%; }
+
+  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 26px; transition: border-color .3s, transform .45s var(--ease); }
+  .card:hover { border-color: var(--line2); transform: translateY(-3px); }
+  .card .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(165,156,245,.12); color: var(--acc); margin-bottom: 16px; }
+  .card .ic svg { width: 20px; height: 20px; }
+  .card h3 { font-size: 17px; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--tx2); font-size: 15px; }
+
+  /* interface */
+  .tabs { display: flex; gap: 4px; padding: 4px; margin: 0 auto 18px; width: max-content; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); }
+  .tabs button { all: unset; cursor: pointer; padding: 9px 18px; border-radius: 10px; font-size: 14.5px; color: var(--tx2); transition: color .2s, background .3s; white-space: nowrap; }
+  .tabs button:hover { color: var(--tx); }
+  .tabs button.on { background: var(--card2); color: var(--tx); box-shadow: inset 0 0 0 1px var(--line2); }
+  .tabs button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .gal { position: relative; aspect-ratio: 1440 / 900; border-radius: 18px; overflow: hidden; border: 1px solid var(--line2); background: #07080c; }
+  .gal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity .5s ease, transform 1s var(--ease); }
+  .gal img.on { opacity: 1; transform: none; }
+  .cap { text-align: center; margin-top: 16px; color: var(--tx2); font-size: 15px; min-height: 26px; }
 
   /* steps */
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-left: 260px; }
-  .step { border-top: 1px solid var(--line); padding-top: 20px; }
-  .step .n { font-size: 64px; font-weight: 500; letter-spacing: -.05em; line-height: 1; margin-bottom: 18px; }
-  .step h3 { font-weight: 500; font-size: 21px; letter-spacing: -.02em; margin: 0 0 6px; }
-  .step p { margin: 0; color: var(--ink2); font-size: 16px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: s; }
+  .step { position: relative; padding: 30px 26px 28px; border-radius: var(--r); border: 1px solid var(--line); background: linear-gradient(180deg, var(--card), var(--bg2)); }
+  .step .n { font-family: var(--head); font-size: 44px; line-height: 1; color: transparent; -webkit-text-stroke: 1px #3d4566; margin-bottom: 22px; }
+  .step h3 { font-size: 18px; margin: 0 0 6px; } .step p { margin: 0; color: var(--tx2); font-size: 15px; }
 
   /* download */
-  .dl { background: var(--ink); color: var(--paper); margin-top: 120px; padding: 96px 0 88px; }
-  .dl .head { border-color: #3a3a38; }
-  .dl .mono { color: #9a9892; }
-  .dl h2 { color: var(--paper); }
-  .platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-left: 260px; border-top: 1px solid #3a3a38; }
-  .pf { padding: 30px 0 8px; display: flex; flex-direction: column; gap: 16px; }
-  .pf + .pf { padding-left: 40px; border-left: 1px solid #3a3a38; }
-  .pf h3 { font-weight: 500; font-size: 30px; letter-spacing: -.03em; margin: 0; }
-  .pf dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; margin: 0; font-size: 15px; }
-  .pf dt { color: #9a9892; }
-  .pf dd { margin: 0; }
-  .pf .b { align-self: flex-start; background: var(--paper); color: var(--ink); border-color: var(--paper); }
-  .pf .b:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .pf .b.ghost { background: transparent; color: #9a9892; border-color: #3a3a38; }
-  .note { margin: 40px 0 0 260px; color: #9a9892; font-size: 15px; max-width: 640px; }
-  .legal { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin: 56px 0 0 260px; padding-top: 26px; border-top: 1px solid #3a3a38; }
-  .legal p { margin: 12px 0 0; color: #c9c7c0; font-size: 15px; line-height: 1.6; }
-  .legal b { color: var(--paper); font-weight: 500; }
-  .legal .hash { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
-  .legal .hash > span { font-family: var(--mono); font-size: 12px; color: #9a9892; text-transform: uppercase; letter-spacing: .02em; }
-  .legal code { font-family: var(--mono); font-size: 12.5px; color: var(--paper); word-break: break-all; padding: 10px 12px; border: 1px solid #3a3a38; border-radius: 8px; user-select: all; }
-  /* terms modal */
-  .modal[hidden] { display: none; }
-  .modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; }
-  .modal-bg { position: absolute; inset: 0; background: rgba(18,18,18,.55); backdrop-filter: blur(3px); animation: fade .2s ease; }
-  .modal-box { position: relative; width: min(680px, 100%); max-height: min(84vh, 760px); display: flex; flex-direction: column;
-    background: var(--paper); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 40px 100px -30px rgba(0,0,0,.5); animation: pop .22s cubic-bezier(.2,.8,.2,1); }
-  .modal-top { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--line); flex: none; }
-  .modal-x { all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink2); transition: background .15s, color .15s; }
-  .modal-x:hover { background: #e7e5de; color: var(--ink); }
-  .modal-x svg { width: 18px; height: 18px; }
-  .modal-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .modal-scroll { overflow-y: auto; padding: 24px 28px 30px; }
-  .modal-scroll h2 { font-size: 26px; letter-spacing: -.03em; margin: 0 0 8px; }
-  @keyframes fade { from { opacity: 0; } }
-  @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } }
-  .terms { margin: 0; padding: 0; list-style: none; counter-reset: t; }
-  .terms li { counter-increment: t; position: relative; padding: 18px 0 18px 46px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 15.5px; line-height: 1.6; }
-  .terms li:first-child { border-top: 0; }
-  .terms li::before { content: counter(t, decimal-leading-zero); position: absolute; left: 0; top: 20px; font-family: var(--mono); font-size: 12.5px; color: var(--accent); }
-  .terms b { color: var(--ink); font-weight: 500; }
-  .upd { margin-top: 22px; }
+  .dl { position: relative; border-radius: 28px; border: 1px solid #343b58; background: linear-gradient(160deg, #1a1d33 0%, var(--card) 55%); padding: 52px 48px; overflow: hidden; }
+  .dl::after { content: ""; position: absolute; right: -120px; top: -160px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(165,156,245,.14), transparent 70%); pointer-events: none; }
+  .dl-g { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: start; position: relative; z-index: 1; }
+  .dl h2 { font-size: clamp(26px, 3vw, 38px); margin: 12px 0 14px; line-height: 1.15; }
+  .dl p { color: var(--tx2); margin: 0 0 24px; }
+  .spec { display: grid; grid-template-columns: auto 1fr; gap: 8px 22px; margin: 0; font-size: 15px; background: rgba(11,13,19,.5); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .spec dt { color: var(--tx3); } .spec dd { margin: 0; }
+  .soon { margin-top: 14px; display: flex; align-items: center; gap: 10px; color: var(--tx3); font-size: 14px; }
+  .soon svg { width: 18px; height: 18px; }
+  .legal { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .legal > div { border: 1px solid var(--line); background: var(--card); border-radius: var(--r); padding: 28px; }
+  .legal p { margin: 12px 0 0; color: var(--tx2); font-size: 15px; }
+  .legal b { color: var(--tx); font-weight: 500; }
+  .legal a { color: var(--tx); text-decoration-color: var(--acc); text-underline-offset: 3px; }
+  .hash { display: grid; gap: 8px; margin-top: 16px !important; }
+  .hash code { font-family: var(--mono); font-size: 12.5px; color: var(--tx); word-break: break-all; padding: 11px 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; user-select: all; }
 
-  /* faq */
-  .faq { margin-left: 260px; border-bottom: 1px solid var(--line); }
-  details { border-top: 1px solid var(--line); }
-  summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 20px; padding: 22px 0; font-size: 19px; letter-spacing: -.01em; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; font-family: var(--mono); color: var(--ink2); transition: transform .2s; }
-  details[open] summary::after { transform: rotate(45deg); color: var(--accent); }
-  summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  details p { margin: -6px 0 24px; max-width: 680px; color: var(--ink2); }
+  .faq { display: grid; gap: 10px; max-width: 860px; margin: 0 auto; }
 
-  footer { padding: 96px 0 40px; }
-  footer .big { font-size: clamp(64px, 17vw, 240px); font-weight: 500; letter-spacing: -.07em; line-height: .8; margin: 0 0 32px; }
-  footer .row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 18px; }
-  footer .foot-links { display: flex; gap: 22px; }
-  footer .foot-links a { text-decoration: none; }
-  footer .foot-links a:hover { color: var(--accent); }
+  /* dev-log teaser */
+  .teaser { display: flex; align-items: center; gap: 24px; justify-content: space-between; flex-wrap: wrap; padding: 30px 34px; border-radius: 24px; border: 1px solid var(--line); background: var(--bg2); }
+  .teaser h3 { margin: 6px 0 6px; font-size: 22px; } .teaser p { margin: 0; color: var(--tx2); }
+  .teaser .b svg { transition: transform .3s var(--ease); } .teaser .b:hover svg { transform: translateX(3px); }
 
-  @media (max-width: 960px) {
-    .head { grid-template-columns: 1fr; gap: 14px; }
-    .list, .tabs, .steps, .platforms, .note, .faq, .legal { margin-left: 0; }
-    .legal { grid-template-columns: 1fr; gap: 28px; }
-    .cap { grid-template-columns: 1fr; gap: 4px; }
-    .hero-row { grid-template-columns: 1fr; gap: 28px; }
+  @media (max-width: 980px) {
+    .row, .row.flip { grid-template-columns: 1fr; }
+    .row.flip .txt { order: 0; }
+    .row .pic, .row.flip .pic { border: 0; border-top: 1px solid var(--line); min-height: 260px; }
+    .mini { grid-template-columns: 1fr 1fr; }
+    .dl-g, .legal { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .chip { display: none; }
   }
-  @media (max-width: 680px) {
-    .w { width: calc(100% - 32px); }
-    header nav { display: none; }
-    header .b { margin-left: auto; }
-    .hero { padding: 52px 0 36px; }
-    .hero-row p { font-size: 18px; }
-    .list, .steps, .platforms { grid-template-columns: 1fr; }
-    .steps { gap: 28px; }
-    .pf + .pf { padding-left: 0; border-left: 0; border-top: 1px solid #3a3a38; margin-top: 24px; }
-    section { padding-top: 72px; }
-    .dl { margin-top: 80px; padding: 64px 0; }
-    .tabs { gap: 18px; }
-    .cta .b { flex: 1 1 100%; justify-content: center; }
+  @media (max-width: 640px) {
+    .hero { padding-top: 54px; }
+    .hero .lead { font-size: 16.5px; }
+    .cta .b { flex: 1 1 100%; }
+    .phone { width: 26%; left: -1%; border-radius: 14px; }
+    .row .txt { padding: 28px 24px; } .row .txt h3 { font-size: 21px; }
+    .mini, .steps { grid-template-columns: 1fr; }
+    .dl { padding: 32px 22px; border-radius: 22px; }
+    .legal > div { padding: 22px; }
+    .teaser { padding: 24px 22px; }
+    .facts div { padding: 18px 16px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
 
 <header><div class="w">
-  <a class="logo" href="#"><img src="img/icon.png" alt="">fClipo</a>
-  <nav><a href="#features">Возможности</a><a href="#screens">Интерфейс</a><a href="#faq">Вопросы</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Код</a><a href="#terms">Условия</a></nav>
-  <a class="b sm js-dl" href="#download">Скачать</a>
+  <a class="logo" href="index.html"><img src="img/icon.png" alt="">fClipo</a>
+  <nav><a href="#features">Возможности</a><a href="#screens">Интерфейс</a><a href="#faq">Вопросы</a><a href="devlog.html">Dev-log</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Код</a></nav>
+  <a class="b sm pri js-dl" href="#download">Скачать</a>
 </div></header>
 
 <main>
-  <div class="hero w">
-    <div class="mono"><i class="dot"></i>Для Windows · <span class="js-ver">v1.3.0</span> · бесплатно</div>
-    <h1>Стрим на входе.<br><em>Клипы на выходе.</em></h1>
-    <div class="hero-row">
-      <p>fClipo находит лучшие моменты стрима, режет их в&nbsp;вертикаль 9:16 и&nbsp;оформляет: <b>субтитры, заголовок, ваш баннер</b>. Остаётся выложить в&nbsp;TikTok, Shorts или Reels.</p>
-      <div class="cta">
-        <a class="b js-dl" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Скачать для Windows</a>
-        <span class="b ghost">macOS — скоро</span>
-      </div>
+  <div class="w hero">
+    <a class="pill hl" href="devlog.html" style="--d:.05s"><b>1.4</b>Вебка по лицу, проверка клипов перед рендером<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a>
+    <h1 class="hl" style="--d:.15s">Лучшие моменты стрима —<br>сразу в <em>вертикаль</em></h1>
+    <p class="lead hl" style="--d:.3s">fClipo находит самое интересное, режет в&nbsp;9:16 и&nbsp;оформляет: <b>субтитры, заголовок, баннер</b>. Остаётся выложить в&nbsp;TikTok, Shorts или Reels.</p>
+    <div class="cta hl" style="--d:.45s">
+      <a class="b pri js-dl" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Скачать для Windows</a>
+      <a class="b" href="devlog.html">Что нового и известные проблемы</a>
     </div>
-    <div class="shot"><img src="img/editor.png" alt="Редактор fClipo: плеер, превью 9:16 и найденные моменты" width="1440" height="900"></div>
+    <div class="plats hl" style="--d:.6s" aria-label="Площадки">
+      <span class="plat"><i style="background:#a48be6"></i>Twitch</span><span class="plat"><i style="background:#8fd17e"></i>Kick</span><span class="plat"><i style="background:#e38b80"></i>YouTube</span><span class="plat more">+ тысяча сайтов</span>
+    </div>
+
+    <div class="show hl" style="--d:.7s" id="show">
+      <div class="win"><div class="bar"><i></i><i></i><i></i><span>fClipo <span class="js-ver">v1.4.0</span></span></div>
+        <img src="img/editor.png" alt="Редактор fClipo: плеер, превью 9:16 и найденные моменты" width="1440" height="900"></div>
+      <div class="phone" aria-hidden="true"><img src="img/editor.png" alt=""></div>
+      <div class="chip c1" aria-hidden="true"><span class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/></svg></span><span>Вебка найдена<small>по лицу стримера</small></span></div>
+      <div class="chip c2" aria-hidden="true"><span class="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 14h4m3 0h3M7 11h10"/></svg></span><span>Субтитры на стыке<small>не закрывают лицо</small></span></div>
+    </div>
+  </div>
+
+  <div class="w facts rv">
+    <div><b>Twitch · Kick · YouTube</b><span>и ещё тысяча сайтов</span></div>
+    <div><b>Речь на вашем ПК</b><span>Whisper, звук никуда не уходит</span></div>
+    <div><b>1080 × 1920</b><span>готовые MP4 для коротких видео</span></div>
+    <div><b>Открытый код</b><span>всё лежит на GitHub</span></div>
   </div>
 
   <section id="features"><div class="w">
-    <div class="head"><span class="mono">01 — Возможности</span><h2>Всё, что нужно для коротких роликов. Ничего лишнего.</h2></div>
-    <div class="list">
-      <div class="item"><span class="mono">01</span><div><h3>Автоклипы</h3><p>Ссылка на канал Twitch, Kick или YouTube — и программа сама выберет самые интересные и смешные клипы за неделю, месяц или год. Без повторов, столько, сколько скажете.</p></div></div>
-      <div class="item"><span class="mono">02</span><div><h3>Лучшие моменты</h3><p>Громкость, чат, речь и нейросеть вместе находят пики стрима. У каждого момента — оценка и объяснение.</p></div></div>
-      <div class="item"><span class="mono">03</span><div><h3>Субтитры</h3><p>Речь распознаётся прямо на компьютере. Подсветка слов, эффекты, 26 шрифтов с кириллицей и ручная правка.</p></div></div>
-      <div class="item"><span class="mono">04</span><div><h3>Загрузка стримов</h3><p>Twitch, Kick, YouTube и ещё тысяча сайтов. Из 20-часового марафона — только нужные часы.</p></div></div>
-      <div class="item"><span class="mono">05</span><div><h3>Баннеры</h3><p>PNG, GIF и видео поверх ролика, удаление фона по цвету, ротация между клипами, пауза на время рекламы.</p></div></div>
-      <div class="item"><span class="mono">06</span><div><h3>Музыка и текст</h3><p>Фоновая музыка, которая сама тише под голос. Текст с анимацией и заголовок о том, что происходит в клипе.</p></div></div>
-      <div class="item"><span class="mono">07</span><div><h3>Кадр 9:16</h3><p>Размытый фон, кроп или «игра + вебка» — рамки двигаются прямо по видео. Свой кадр для каждого отрезка.</p></div></div>
-      <div class="item"><span class="mono">08</span><div><h3>Аккаунты</h3><p>Оформление для каждого TikTok-аккаунта, раскладка клипов по аккаунтам и расписание публикаций.</p></div></div>
+    <div class="sh rv"><span class="lbl">Возможности</span><h2>От ссылки на стрим — до готового ролика</h2><p>Без монтажных программ и ручной нарезки.</p></div>
+    <div class="rows">
+      <div class="row rv">
+        <div class="txt"><span class="lbl">Автоклипы</span><h3>Канал на входе — лучшие клипы на выходе</h3>
+          <p>Вставьте ссылку на Twitch, Kick или YouTube. Программа сама выберет самые интересные и смешные клипы за неделю, месяц или год.</p>
+          <ul><li>Без повторов одного момента</li><li>Столько роликов, сколько скажете</li><li>Перед рендером можно поправить заголовки и субтитры</li></ul></div>
+        <div class="pic p-auto"><img src="img/auto.png" alt="Автоклипы: выбранные ИИ клипы канала" loading="lazy"></div>
+      </div>
+      <div class="row flip rv">
+        <div class="txt"><span class="lbl">Редактор</span><h3>Игра сверху, вебка снизу — сама</h3>
+          <p>«Игра + вебка» находит камеру стримера, а по скриншоту его лица — ещё точнее. Субтитры встают на стык и не закрывают лицо.</p>
+          <ul><li>Вебка снизу или сверху</li><li>Размытие чужих надписей на видео</li><li>Живое превью 9:16</li></ul></div>
+        <div class="pic p-ed"><img src="img/editor.png" alt="Редактор fClipo" loading="lazy"></div>
+      </div>
+      <div class="row rv">
+        <div class="txt"><span class="lbl">Загрузка</span><h3>Из 20-часового марафона — только нужные часы</h3>
+          <p>Начало, конец или свой отрезок. Сразу видно, сколько места займёт.</p>
+          <ul><li>8 потоков и прогресс со временем</li><li>Twitch, Kick, YouTube и другие сайты</li><li>Сразу проект для нарезки</li></ul></div>
+        <div class="pic p-dl"><img src="img/download.png" alt="Загрузка стрима по ссылке" loading="lazy"></div>
+      </div>
+    </div>
+    <div class="mini" data-stagger>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.4 3.9 2.1 5.6 6 6-3.9.4-5.6 2.1-6 6-.4-3.9-2.1-5.6-6-6 3.9-.4 5.6-2.1 6-6z"/></svg></div><h3>Лучшие моменты</h3><p>Громкость, чат, речь и нейросеть находят пики стрима — с оценкой и объяснением.</p></div>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 14h4m3 0h3M7 11h10"/></svg></div><h3>Субтитры</h3><p>Подсветка слов, 26 шрифтов с кириллицей, ручная правка текста.</p></div>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15V9l2.5 4L12 9v6m3-6h2.5a1.5 1.5 0 0 1 0 3H15v3"/></svg></div><h3>Баннеры</h3><p>С начала, в середине или в конце клипа. Два баннера не перекрывают друг друга.</p></div>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></div><h3>Музыка и текст</h3><p>Фоновая музыка сама тише под голос, текст с анимацией, заголовок от ИИ.</p></div>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6m1-11.5a3 3 0 1 1 0 6m5 5.5c0-2.5-1.6-4.6-3.8-5.4"/></svg></div><h3>Аккаунты</h3><p>Оформление каждого TikTok-аккаунта и расписание публикаций с подписями.</p></div>
+      <div class="card rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></div><h3>На видеокарте</h3><p>Рендер через NVENC, AMD и Intel, распознавание речи на CUDA.</p></div>
     </div>
   </div></section>
 
   <section id="screens"><div class="w">
-    <div class="head"><span class="mono">02 — Интерфейс</span><h2>Спокойный, понятный, быстрый.</h2></div>
-    <div class="tabs" id="tabs" role="tablist"></div>
-    <div class="gal" id="gal"></div>
-    <div class="cap"><span id="capn"></span><span id="cap"></span></div>
+    <div class="sh rv"><span class="lbl">Интерфейс</span><h2>Спокойный, понятный, быстрый</h2></div>
+    <div class="tabs rv" id="tabs" role="tablist"></div>
+    <div class="gal rv" id="gal"></div>
+    <div class="cap" id="cap"></div>
   </div></section>
 
   <section id="how"><div class="w">
-    <div class="head"><span class="mono">03 — Как это работает</span><h2>Три шага.</h2></div>
-    <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Ссылка или файл</h3><p>Вставьте ссылку на стрим, видео или канал. Или перетащите запись в окно.</p></div>
-      <div class="step"><div class="n">2</div><h3>Выбор моментов</h3><p>Программа отмечает лучшее. Поправьте время, текст или кадр — если хочется.</p></div>
-      <div class="step"><div class="n">3</div><h3>Готовые клипы</h3><p>MP4 9:16 с субтитрами и баннерами — в папке, по аккаунтам, с подписями.</p></div>
+    <div class="sh rv"><span class="lbl">Как это работает</span><h2>Три шага до готовых роликов</h2></div>
+    <div class="steps" data-stagger>
+      <div class="step rv"><div class="n">01</div><h3>Ссылка или файл</h3><p>Вставьте ссылку на стрим, видео или канал. Или перетащите запись в окно.</p></div>
+      <div class="step rv"><div class="n">02</div><h3>Выбор моментов</h3><p>Программа отмечает лучшее. Поправьте время, текст или кадр — если хочется.</p></div>
+      <div class="step rv"><div class="n">03</div><h3>Готовые клипы</h3><p>MP4 9:16 с субтитрами и баннерами — в папке, по аккаунтам, с подписями.</p></div>
     </div>
   </div></section>
 
-  <div class="dl" id="download"><div class="w">
-    <div class="head"><span class="mono">04 — Скачать</span><h2>Установите и начните сегодня.</h2></div>
-    <div class="platforms">
-      <div class="pf">
-        <h3>Windows</h3>
-        <dl><dt>Версия</dt><dd class="js-ver">1.3.0</dd><dt>Размер</dt><dd class="js-size">1,11 ГБ</dd><dt>Система</dt><dd>Windows 10 / 11, 64-бит</dd></dl>
-        <a class="b js-dl" href="#download" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Скачать установщик</a>
-      </div>
-      <div class="pf">
-        <h3>macOS</h3>
-        <dl><dt>Статус</dt><dd>В разработке</dd><dt>Чипы</dt><dd>Apple Silicon и Intel</dd><dt>&nbsp;</dt><dd>&nbsp;</dd></dl>
-        <span class="b ghost">Скоро</span>
+  <section id="download"><div class="w">
+    <div class="dl rv">
+      <div class="dl-g">
+        <div><span class="lbl">Скачать</span><h2>Установите и начните сегодня</h2>
+          <p>Бесплатно. Установщик сам поставит всё нужное: FFmpeg, распознавание речи, модели поиска лица и библиотеки для видеокарт.</p>
+          <a class="b pri js-dl" href="#download" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Скачать для Windows</a>
+          <div class="soon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.8 1.3 10.3.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.2zM13.9 5c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>macOS — скоро</div>
+        </div>
+        <dl class="spec"><dt>Версия</dt><dd class="js-ver" data-plain>1.4.0</dd><dt>Размер</dt><dd class="js-size">1,14 ГБ</dd><dt>Система</dt><dd>Windows 10 / 11, 64-бит</dd>
+          <dt>Память</dt><dd>8 ГБ ОЗУ, 4 ГБ на диске</dd><dt>Видеокарта</dt><dd>NVIDIA ускоряет, но не обязательна</dd><dt>Код</dt><dd><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener" style="color:var(--acc)">открыт на GitHub</a></dd></dl>
       </div>
     </div>
-    <p class="note">Установщик сам ставит всё нужное: FFmpeg, распознавание речи и библиотеки для видеокарт. Нужно 8 ГБ памяти и 4 ГБ на диске. Видеокарта NVIDIA ускоряет работу, но не обязательна.</p>
-    <p class="note"><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener" style="color:var(--paper);text-decoration:underline">Открытый исходный код на GitHub →</a> Можно собрать программу самостоятельно из исходников.</p>
-    <div class="legal" id="safety">
-      <div>
-        <span class="mono">Безопасность</span>
+    <div class="legal" id="safety" data-stagger>
+      <div class="rv"><span class="lbl">Безопасность</span>
         <p>Установщик не содержит вирусов, рекламы и скрытых программ. Скачивайте fClipo только с этой страницы или со страницы релизов на GitHub.</p>
         <p>Некоторые антивирусы могут ошибочно реагировать на новые программы без платной цифровой подписи — это ложное срабатывание.</p>
-        <p><b style="color:var(--paper)">Весь код открыт.</b> Исходный код программы и сайта полностью опубликован на <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener" style="color:var(--paper);text-decoration:underline">GitHub</a> — любой может его прочитать и проверить, что внутри.</p>
-        <p class="hash"><span>SHA-256 установщика <span class="js-ver2">1.3.0</span></span><code class="js-sha">dac7be855aff6fb8cfa02dac815ed1bf11c5f1d937fd6cfb7ad28c53684d0cac</code></p>
-      </div>
-      <div>
-        <span class="mono">Отказ от ответственности</span>
+        <p><b>Весь код открыт.</b> Исходный код программы и сайта полностью опубликован на <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">GitHub</a> — любой может проверить, что внутри. Известные проблемы честно перечислены в <a href="devlog.html#known">Dev-log</a>.</p>
+        <p class="hash"><span class="lbl" style="color:var(--tx3)">SHA-256 установщика <span class="js-ver" data-plain>1.4.0</span></span><code>7ae60a20f434c9acb1e965db1b3655d47a983fe6a6db9ec5c1468dc840694352</code></p></div>
+      <div class="rv"><span class="lbl">Отказ от ответственности</span>
         <p>Программа предоставляется «как есть», без каких-либо гарантий. Вы скачиваете, устанавливаете и используете её <b>на свой страх и риск</b>.</p>
         <p>Автор снимает с себя любую ответственность за возможный прямой или косвенный ущерб, потерю данных, сбои в работе компьютера, а также за то, как используются программа и созданные в ней видео. Соблюдение авторских прав и правил площадок — ответственность пользователя.</p>
-        <p>Скачивая программу, вы соглашаетесь с этими условиями.</p>
-      </div>
-    </div>
-  </div></div>
-
-  <section id="faq"><div class="w">
-    <div class="head"><span class="mono">05 — Вопросы</span><h2>Коротко о главном.</h2></div>
-    <div class="faq">
-      <details><summary>Это безопасно?</summary><p>Да: в установщике нет вирусов, рекламы и скрытых программ. Скачивайте только отсюда или со страницы релизов на GitHub и при желании сверьте SHA-256 файла с указанным в блоке «Скачать». Программа предоставляется «как есть», вы используете её на свой страх и риск.</p></details>
-      <details><summary>Это бесплатно?</summary><p>Да. Для поиска моментов и заголовков можно подключить нейросеть — есть бесплатные варианты (Gemini, Groq, локальные Ollama и LM Studio). Без неё программа тоже работает: по громкости, чату и речи.</p></details>
-      <details><summary>Программа сама выкладывает видео?</summary><p>Нет. fClipo готовит файлы и подписи и раскладывает их по папкам аккаунтов с расписанием. Выкладываете вы сами — так безопаснее для аккаунтов.</p></details>
-      <details><summary>Нужна мощная видеокарта?</summary><p>Нет, всё работает и на процессоре. С видеокартой NVIDIA рендер и распознавание речи в несколько раз быстрее.</p></details>
-      <details><summary>Почему установщик весит гигабайт?</summary><p>Внутри FFmpeg, движок распознавания речи и библиотеки CUDA — после установки ничего не нужно докачивать.</p></details>
-      <details><summary>Когда будет версия для Mac?</summary><p>Она в разработке. Ссылка появится на этой странице.</p></details>
-      <details><summary>Windows пишет «Система защитила ваш компьютер»</summary><p>Так бывает с новыми программами без платной подписи. Нажмите «Подробнее» → «Выполнить в любом случае».</p></details>
+        <p>Скачивая программу, вы соглашаетесь с этими условиями. <a href="#terms">Полные условия использования</a></p></div>
     </div>
   </div></section>
 
+  <section id="faq"><div class="w">
+    <div class="sh rv"><span class="lbl">Вопросы</span><h2>Коротко о главном</h2></div>
+    <div class="faq" data-stagger>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Это безопасно?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>В установщике нет вирусов, рекламы и скрытых программ, а весь код открыт. Скачивайте только отсюда или со страницы релизов на GitHub и при желании сверьте SHA-256. Программа предоставляется «как есть» — вы используете её на свой страх и риск.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Это бесплатно?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Да. Для поиска моментов и заголовков можно подключить нейросеть — есть бесплатные варианты (Gemini, Groq, локальные Ollama и LM Studio). Без неё программа тоже работает: по громкости, чату и речи.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Программа сама выкладывает видео?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Нет. fClipo готовит файлы и подписи и раскладывает их по папкам аккаунтов с расписанием. Выкладываете вы сами — так безопаснее для аккаунтов.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Нужна мощная видеокарта?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Нет, всё работает и на процессоре, только медленнее. С видеокартой NVIDIA рендер и распознавание речи в несколько раз быстрее; для ускорения рендера нужен драйвер NVIDIA 610 или новее.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Что пока работает не идеально?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Полный честный список — в <a href="devlog.html#known" style="color:var(--acc)">Dev-log</a>. Коротко: нет версии для Mac, вебку, которая сама двигается по экрану, нужно ставить вручную, а антивирусы иногда ложно ругаются на установщик без цифровой подписи.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Почему установщик весит гигабайт?<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Внутри FFmpeg, движок распознавания речи, модели поиска лица и библиотеки CUDA — после установки ничего не нужно докачивать.</p></div></div></div></div>
+      <div class="acc rv" data-group="faq"><button class="acc-h" type="button">Windows пишет «Система защитила ваш компьютер»<span class="pm"></span></button><div class="acc-b"><div><div class="acc-in"><p>Так бывает с новыми программами без платной подписи. Нажмите «Подробнее» → «Выполнить в любом случае».</p></div></div></div></div>
+    </div>
+  </div></section>
+
+  <section style="padding-top:90px"><div class="w">
+    <div class="teaser rv"><div><span class="lbl">Dev-log</span><h3>Что нового, что починили и что пока не работает</h3><p>Каждая версия — с честным списком известных проблем.</p></div>
+      <a class="b" href="devlog.html">Открыть Dev-log<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a></div>
+  </div></section>
 </main>
 
 <div class="modal" id="terms" hidden>
   <div class="modal-bg" data-close></div>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="terms-t">
-    <div class="modal-top">
-      <span class="mono">Условия использования</span>
-      <button type="button" class="modal-x" data-close aria-label="Закрыть">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
+    <div class="modal-top"><span class="lbl">Условия использования</span>
+      <button type="button" class="modal-x" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="modal-scroll">
       <h2 id="terms-t">Условия использования fClipo</h2>
       <ol class="terms">
         <li><b>О программе.</b> fClipo — бесплатная программа для создания вертикальных клипов из видео и стримов. Весь код программы и этот сайт написаны системой искусственного интеллекта Claude (Anthropic). Программа и сайт опубликованы владельцем этой страницы как есть.</li>
-        <li><b>Открытый код.</b> Весь исходный код программы и сайта открыт и опубликован на <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a>. Любой может его изучить, проверить и использовать согласно лицензии репозитория.</li>
+        <li><b>Открытый код.</b> Весь исходный код программы и сайта открыт и опубликован на <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">GitHub</a>. Любой может его изучить, проверить и использовать согласно лицензии репозитория.</li>
         <li><b>«Как есть», без гарантий.</b> Программа предоставляется «как есть» (as is), без каких-либо гарантий — явных или подразумеваемых, включая гарантии пригодности для конкретных целей и бесперебойной работы. Вы скачиваете, устанавливаете и используете её <b>на свой страх и риск</b>.</li>
         <li><b>Отказ от ответственности.</b> Владелец сайта и автор сборки не несут никакой ответственности за любой прямой или косвенный ущерб, потерю данных, сбои в работе компьютера или иные последствия, связанные со скачиванием, установкой и использованием программы.</li>
         <li><b>Ответственность пользователя.</b> После скачивания всю ответственность за использование программы несёте вы. Владелец сайта <b>не отвечает за то, как вы или другие люди используют программу и созданные в ней видео</b> — в том числе за соблюдение авторских прав, условий Twitch, Kick, YouTube, TikTok и других площадок, а также законов вашей страны.</li>
         <li><b>Контент третьих лиц.</b> Программа работает со ссылками и файлами, которые указываете вы. Права на чужие видео, музыку и другие материалы остаются у их владельцев; законность их скачивания и использования вы определяете сами.</li>
         <li><b>Согласие.</b> Скачивая и устанавливая программу, вы подтверждаете, что прочитали эти условия и согласны с ними. Если вы не согласны — не скачивайте и не используйте программу.</li>
       </ol>
-      <p class="upd mono">Обновлено: декабрь 2026</p>
+      <p class="upd lbl" style="color:var(--tx3)">Обновлено: декабрь 2026</p>
     </div>
   </div>
 </div>
 
 <footer><div class="w">
-  <p class="big">fClipo</p>
-  <div class="row"><span class="mono">© 2026 · Без гарантий, «как есть»</span><span class="foot-links"><a class="mono" href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Открытый код</a><a class="mono" href="#safety">Безопасность</a><a class="mono" href="#terms">Условия использования</a></span></div>
+  <span>© 2026 fClipo · без гарантий, «как есть»</span>
+  <span class="links"><a href="devlog.html">Dev-log</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Открытый код</a><a href="#safety">Безопасность</a><a href="#terms">Условия использования</a></span>
+  <span class="tm">Twitch, Kick, YouTube, TikTok и Reels — товарные знаки их владельцев. fClipo — независимая программа и не связана с этими компаниями.</span>
 </div></footer>
 
+<script src="main.js"></script>
 <script>
-  /* ================== НАСТРОЙКА СКАЧИВАНИЯ ==================
-     Вставьте прямую ссылку на установщик, например GitHub Releases:
-     https://github.com/ВАШ_НИК/fClipo/releases/latest/download/fClipo_Setup.exe          */
-  const DOWNLOAD_URL = 'https://github.com/DropEdition/fClipo/releases/latest/download/fClipo_Setup.exe';
-  const VERSION = '1.3.0', SIZE = '1,11 ГБ';
-  /* ========================================================== */
-
-  document.querySelectorAll('.js-ver').forEach(e => e.textContent = e.tagName === 'DD' ? VERSION : 'v' + VERSION);
-  document.querySelectorAll('.js-size').forEach(e => e.textContent = SIZE);
-  document.querySelectorAll('.js-dl').forEach(a => {
-    if (DOWNLOAD_URL) { a.href = DOWNLOAD_URL; return; }
-    if (a.closest('.pf')) a.addEventListener('click', e => { e.preventDefault(); alert('Ссылка на установщик ещё не добавлена: впишите её в DOWNLOAD_URL в index.html.'); });
-  });
-
+  // interface gallery
   const SH = [
     ['auto', 'Автоклипы', 'Ссылка на канал — программа отмечает лучшие клипы за выбранный период, без повторов.'],
     ['editor', 'Редактор', 'Найденные моменты, живое превью 9:16 и график активности стрима.'],
     ['download', 'Загрузка', 'Длинный стрим? Выберите нужные часы и сразу увидите, сколько это места.'],
     ['projects', 'Проекты', 'Все видео в одном месте: нарезать, найти моменты, добавить новое.'],
-    ['ads', 'Баннеры', 'Реклама поверх ролика или с паузой, удаление фона, ротация между клипами.'],
+    ['ads', 'Баннеры', 'Реклама поверх ролика или с паузой, удаление фона, показ с начала, в середине или в конце.'],
   ];
   const tabs = document.getElementById('tabs'), gal = document.getElementById('gal');
   gal.innerHTML = SH.map((s, i) => `<img src="img/${s[0]}.png" alt="${s[1]}" width="1440" height="900" loading="${i ? 'lazy' : 'eager'}">`).join('');
@@ -326,20 +319,21 @@
   const show = i => {
     [...gal.children].forEach((im, k) => im.classList.toggle('on', k === i));
     [...tabs.children].forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); });
-    document.getElementById('capn').textContent = String(i + 1).padStart(2, '0') + ' / ' + String(SH.length).padStart(2, '0');
     document.getElementById('cap').textContent = SH[i][2];
   };
   [...tabs.children].forEach((b, i) => b.onclick = () => show(i));
   show(0);
 
-  // terms modal
-  const modal = document.getElementById('terms');
-  const openModal = e => { if (e) e.preventDefault(); modal.hidden = false; document.body.style.overflow = 'hidden'; modal.querySelector('.modal-x').focus(); };
-  const closeModal = () => { modal.hidden = true; document.body.style.overflow = ''; };
-  document.querySelectorAll('a[href="#terms"]').forEach(a => a.addEventListener('click', openModal));
-  modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeModal));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
-  if (location.hash === '#terms') openModal();
+  // the app window leans back at first and straightens while it scrolls into view
+  const showEl = document.getElementById('show'), win = showEl.querySelector('.win');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tilt = () => {
+    if (reduce) { win.style.setProperty('--tilt', '0deg'); win.style.setProperty('--sc', '1'); return; }
+    const r = showEl.getBoundingClientRect(), p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * .9)));
+    win.style.setProperty('--tilt', (14 * (1 - p)).toFixed(2) + 'deg');
+    win.style.setProperty('--sc', (0.96 + 0.04 * p).toFixed(3));
+  };
+  addEventListener('scroll', tilt, { passive: true }); addEventListener('resize', tilt); tilt();
 </script>
 </body>
 </html>

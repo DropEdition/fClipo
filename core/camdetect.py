@@ -17,14 +17,79 @@ from .util import app_root, log
 
 AW = 960  # analysis width: small duo-stream webcams have faces of ~20 px at 480
 MODEL = "face_detection_yunet_2023mar.onnx"
+REC_MODEL = "face_recognition_sface_2021dec.onnx"  # OpenCV SFace: "is this the streamer from the screenshot?"
+SAME_PERSON = 0.30  # SFace cosine similarity; OpenCV's own threshold for the same person is 0.363
 _cache = {}
 _lock = threading.Lock()
 _det = None
+_rec = None
+_ref_cache = {}
 
 
-def _model_path():
-    p = app_root() / "assets" / "models" / MODEL
+def _model_path(name=MODEL):
+    p = app_root() / "assets" / "models" / name
     return p if p.exists() else None
+
+
+def _recognizer():
+    global _rec
+    if _rec is None:
+        import cv2
+        mp = _model_path(REC_MODEL)
+        _rec = cv2.FaceRecognizerSF.create(str(mp), "") if mp is not None and hasattr(cv2, "FaceRecognizerSF") else False
+    return _rec or None
+
+
+def _embed(img, row):
+    rec = _recognizer()
+    if rec is None or row is None:
+        return None
+    try:
+        return rec.feature(rec.alignCrop(img, row))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _similar(a, b) -> float:
+    import cv2
+    rec = _recognizer()
+    return float(rec.match(a, b, cv2.FaceRecognizerSF_FR_COSINE)) if rec is not None and a is not None and b is not None else -1.0
+
+
+def ref_embedding(path: str):
+    """Face from the screenshot the user pasted (the biggest face in it) → SFace feature, or None."""
+    import cv2
+    try:
+        key = (path, os.path.getmtime(path))
+    except OSError:
+        return None
+    if key in _ref_cache:
+        return _ref_cache[key]
+    emb = None
+    try:
+        img = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)  # unicode-safe path
+        kind, det = _detector()
+        if img is not None and kind == "yunet":
+            h, w = img.shape[:2]
+            sc = min(1.0, 1280 / max(w, h))
+            if sc < 1:
+                img = cv2.resize(img, (int(w * sc), int(h * sc)))
+            det.setInputSize((img.shape[1], img.shape[0]))
+            _, faces = det.detect(img)
+            if faces is not None and len(faces):
+                row = max(faces, key=lambda r: r[2] * r[3])
+                emb = _embed(img, row)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Скриншот лица не прочитан: %s", e)
+    _ref_cache[key] = emb
+    return emb
+
+
+def ref_check(path: str) -> dict:
+    """For the UI: is there a usable face on the screenshot?"""
+    if _recognizer() is None:
+        return {"ok": False, "error": "Модель сравнения лиц не найдена"}
+    return {"ok": True} if ref_embedding(path) is not None else {"ok": False, "error": "На скриншоте не нашлось лица — нужен кадр, где лицо видно крупно"}
 
 
 def _detector():
@@ -85,18 +150,18 @@ def _faces(frames: list) -> list:
             for row in faces if faces is not None else []:
                 x, y, fw, fh = (float(v) for v in row[:4])
                 if fw >= 10 and fh >= 10:
-                    found.append((x, y, fw, fh, float(row[14])))
+                    found.append((x, y, fw, fh, float(row[14]), row))
         else:
             g = cv2.equalizeHist(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY))
             mn = max(16, int(w * 0.016))
             for k, c in enumerate(det):
                 for img, flip in ((g, False), (cv2.flip(g, 1), True)) if k == 1 else ((g, False),):
                     for (x, y, fw, fh) in c.detectMultiScale(img, 1.1, 5, minSize=(mn, mn)):
-                        found.append((float(w - x - fw) if flip else float(x), float(y), float(fw), float(fh), 0.8))
-        for x, y, fw, fh, conf in found:
+                        found.append((float(w - x - fw) if flip else float(x), float(y), float(fw), float(fh), 0.8, None))
+        for x, y, fw, fh, conf, row in found:
             cx, cy = x + fw / 2, y + fh / 2
             if not any(r[0] == i and abs(cx - (r[1] + r[3] / 2)) < fw and abs(cy - (r[2] + r[4] / 2)) < fh for r in res):
-                res.append((i, x, y, fw, fh, conf))
+                res.append((i, x, y, fw, fh, conf, row))
     return res
 
 
@@ -107,7 +172,7 @@ def _clusters(faces: list, n_frames: int) -> list:
     for k in order:
         if k in used:
             continue
-        _, x, y, fw, fh, _c = faces[k]
+        x, y, fw, fh = faces[k][1:5]
         cx, cy, s = x + fw / 2, y + fh / 2, max(fw, fh)
         group = [m for m, f in enumerate(faces) if m not in used
                  and abs(f[1] + f[3] / 2 - cx) < s * 0.6 and abs(f[2] + f[4] / 2 - cy) < s * 0.6]
@@ -116,8 +181,10 @@ def _clusters(faces: list, n_frames: int) -> list:
         if seen >= max(2, int(n_frames * 0.25)):
             arr = np.array([faces[m][1:5] for m in group], float)
             box = np.median(arr, axis=0)
+            reps = sorted(group, key=lambda m: -faces[m][5])[:3]  # the clearest views, for face matching
             out.append({"box": box, "s": float(max(box[2], box[3])), "seen": seen,
-                        "conf": float(np.mean([faces[m][5] for m in group]))})
+                        "conf": float(np.mean([faces[m][5] for m in group])),
+                        "reps": [(faces[m][0], faces[m][6]) for m in reps]})
     return sorted(out, key=lambda c: -c["seen"])
 
 
@@ -135,6 +202,7 @@ def _merge(cands: list) -> list:
                 o["box"] = np.array([nx, ny, max(x + fw, ox + ow) - nx, max(y + fh, oy + oh) - ny])
                 o["s"] = s
                 o["seen"] = max(o["seen"], c["seen"])
+                o["reps"] = o.get("reps", []) + c.get("reps", [])
                 break
         else:
             out.append(dict(c))
@@ -143,13 +211,14 @@ def _merge(cands: list) -> list:
 
 def _content(frames: list):
     """Picture area without black letterbox / pillarbox bars: (x0, y0, x1, y1)."""
-    m = np.stack([f.mean(axis=2) for f in frames]).mean(axis=0)
+    # a real bar is black in EVERY frame; a dark game scene gets brighter somewhere in some frame
+    m = np.stack([f.max(axis=2) for f in frames]).max(axis=0).astype(np.float32)
     h, w = m.shape
-    rows, cols = m.mean(axis=1), m.mean(axis=0)
-    y0 = next((i for i in range(h // 4) if rows[i] > 14), 0)
-    y1 = next((h - i for i in range(h // 4) if rows[h - 1 - i] > 14), h)
-    x0 = next((i for i in range(w // 4) if cols[i] > 14), 0)
-    x1 = next((w - i for i in range(w // 4) if cols[w - 1 - i] > 14), w)
+    rows, cols = np.percentile(m, 98, axis=1), np.percentile(m, 98, axis=0)
+    y0 = next((i for i in range(h // 4) if rows[i] > 24), 0)
+    y1 = next((h - i for i in range(h // 4) if rows[h - 1 - i] > 24), h)
+    x0 = next((i for i in range(w // 4) if cols[i] > 24), 0)
+    x1 = next((w - i for i in range(w // 4) if cols[w - 1 - i] > 24), w)
     return x0, y0, x1, y1
 
 
@@ -223,15 +292,17 @@ def _grow(face, s, gx, gy, w, h, content):
     return box, ev
 
 
-def detect(src: str, start: float = 0.0, end: float = None, info: dict = None) -> dict:
-    """{cam: {x,y,w,h}, frames, sides} or {cam: None, reason, fullcam?}."""
+def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, ref: str = None) -> dict:
+    """{cam: {x,y,w,h}, frames, sides, match?} or {cam: None, reason, fullcam?}.
+    ref: screenshot with the streamer's face — the candidate that looks like it wins, even without visible borders."""
     info = info or ff.probe(src)
     dur = float(info.get("duration") or 0)
     a = max(0.0, float(start or 0))
     b = min(dur, float(end)) if end else dur
     if b - a < 1:
         a, b = 0.0, dur
-    key = (os.path.abspath(src), int(a), int(b))
+    ref_emb = ref_embedding(ref) if ref and os.path.exists(ref) else None
+    key = (os.path.abspath(src), int(a), int(b), ref if ref_emb is not None else None)
     with _lock:
         if key in _cache:
             return _cache[key]
@@ -250,14 +321,26 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None) -
         content = _content(frames)
         if cands:
             gx, gy = _edge_maps(frames)
-            for c in cands[:6]:
+            for c in cands[:8]:
                 box, ev = _grow(c["box"], c["s"], gx, gy, w, h, content)
                 score = c["seen"] / len(frames) * c["conf"] + 0.35 * ev
+                sim = -1.0
+                if ref_emb is not None:
+                    sim = max([_similar(ref_emb, _embed(frames[fi], row)) for fi, row in c.get("reps", []) if row is not None]
+                              or [-1.0])
+                    if sim >= SAME_PERSON:
+                        score += 3 + 3 * sim  # the face from the screenshot beats every other cue
                 if best is None or score > best[0]:
-                    best = (score, box, c["seen"], ev)
-        # a webcam either has visible borders, or the face is there almost all the time (chroma-keyed cam)
-        if best and (best[3] >= 2 or best[2] >= len(frames) * 0.75):
+                    best = (score, box, c["seen"], ev, sim)
+        matched = best is not None and best[4] >= SAME_PERSON
+        # a webcam either has visible borders, the face is there almost all the time (chroma-keyed cam),
+        # or it is the face from the user's screenshot
+        if best and (matched or best[3] >= 2 or best[2] >= len(frames) * 0.75):
             res = {"cam": best[1], "frames": best[2], "sides": best[3]}
+            if ref_emb is not None:
+                res["match"] = round(best[4], 3)
+                if not matched:
+                    res["note"] = "лицо со скриншота в кадре не найдено — рамка по окну камеры"
         elif len({f[0] for f in faces if max(f[3], f[4]) > w * 0.1}) >= len(frames) * 0.5:
             res = {"cam": None, "fullcam": True, "reason": "камера на весь экран — лучше «Кроп» или «Размытый фон»"}
         elif best:
@@ -276,7 +359,7 @@ def apply(layout: dict, src: str, start: float, end: float, info: dict = None) -
     if not layout or layout.get("mode") != "split" or not layout.get("cam_auto"):
         return layout
     try:
-        r = detect(src, start, end, info)
+        r = detect(src, start, end, info, layout.get("cam_ref"))
     except Exception as e:  # noqa: BLE001
         log.warning("Поиск вебки не удался: %s", e)
         return layout

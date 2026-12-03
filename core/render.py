@@ -23,24 +23,79 @@ def _even(v: float) -> int:
 
 # ---------------------------------------------------------------- schedule
 
-def ad_occurrences(ad: dict, clip_dur: float) -> list:
-    """Start times (clip-relative) at which this ad appears."""
+def ad_occurrences(ad: dict, clip_dur: float, length: float = None) -> list:
+    """Start times (clip-relative) at which this ad appears.
+    when: start | middle | end | time (old ads have no `when` → time). A timed ad that would start after the clip
+    ends is shown once at the end instead of silently skipped — short clips used to get no banner at all."""
     if not ad.get("enabled", True):
         return []
     if ad.get("mode") == "insert" and ad.get("anchor") == "end":
         return [clip_dur]
-    start = max(0.0, float(ad.get("start", 0)))
+    if ad.get("whole") and ad.get("mode", "overlay") == "overlay":
+        return [0.0]
+    L = min(clip_dur, max(0.1, float(length if length is not None else (ad.get("duration") or 5))))
+    last = max(0.0, clip_dur - L)  # latest start that still shows the whole ad
+    when = ad.get("when") or "time"
+    if when == "start":
+        start = min(0.3, last)
+    elif when == "middle":
+        start = last / 2
+    elif when == "end":
+        start = max(0.0, last - 0.3)
+    else:
+        start = max(0.0, float(ad.get("start", 0)))
     times = []
-    if ad.get("repeat"):
+    if ad.get("repeat") and when in ("time", "start"):
         step = max(1.0, float(ad.get("interval", 60)))
         n_max = int(ad.get("max_count") or 0)
         t = start
         while t < clip_dur - 0.05 and (n_max == 0 or len(times) < n_max) and len(times) < 500:
             times.append(t)
             t += step
-    elif start < clip_dur:
+    elif start < clip_dur - 0.05:
         times.append(start)
+    if not times and ad.get("mode", "overlay") == "overlay":
+        times = [last]
     return times
+
+
+def plan_ads(ads: list, clip_dur: float, lengths: dict, heights: dict) -> dict:
+    """Times and vertical positions of timed overlays so two banners never cover each other.
+    lengths/heights: ad id → seconds / height as a share of the frame. A later banner that would overlap an earlier
+    one in time and place waits until it is gone; if the clip is too short for that it moves up or down instead.
+    Returns {ad id: {"times": [...], "y": y}}."""
+    out, busy = {}, []  # busy: (t0, t1, y_top, y_bottom)
+    order = sorted(ads, key=lambda a: (ad_occurrences(a, clip_dur, lengths.get(a["id"]))[:1] or [1e9])[0])
+    for a in order:
+        L = lengths.get(a["id"]) or 5.0
+        h = heights.get(a["id"]) or 0.12
+        y = float(a.get("y", 0.15))
+        times = ad_occurrences(a, clip_dur, L)
+        if a.get("whole"):
+            out[a["id"]] = {"times": times, "y": y}
+            busy.append((0.0, clip_dur, y - h / 2, y + h / 2))
+            continue
+
+        def clash(t, yy):
+            return [b for b in busy if t < b[1] - 0.05 and t + L > b[0] + 0.05 and yy - h / 2 < b[3] and yy + h / 2 > b[2]]
+        # one shift for all repeats of this banner (the renderer loops one period of it)
+        hit = clash(times[0], y) if times else []
+        if hit:
+            t2 = max(b[1] for b in hit) + 0.3
+            if t2 + L <= clip_dur + 0.05 and not clash(t2, y):
+                d = t2 - times[0]
+                times = [t + d for t in times if t + d < clip_dur - 0.05]
+            else:  # no room later in the clip: put it above or below what is there
+                for yy in sorted({min(0.95 - h / 2, max(b[3] + h / 2 + 0.01, 0.05 + h / 2)) for b in hit} |
+                                 {max(0.05 + h / 2, min(b[2] - h / 2 - 0.01, 0.95 - h / 2)) for b in hit},
+                                 key=lambda v: abs(v - y)):
+                    if not clash(times[0], yy):
+                        y = yy
+                        break
+        for t in times:
+            busy.append((t, t + L, y - h / 2, y + h / 2))
+        out[a["id"]] = {"times": times, "y": y}
+    return out
 
 
 def _ad_len(ad: dict, info: dict, clip_dur: float) -> float:
@@ -51,6 +106,18 @@ def _ad_len(ad: dict, info: dict, clip_dur: float) -> float:
         src_len = max(0.1, info["duration"])
         return min(d, src_len) if d > 0 else src_len
     return d if d > 0 else 5.0
+
+
+def _ad_height(ad: dict, W: int, H: int) -> float:
+    """Banner height as a share of the 9:16 frame (its width is W × scale)."""
+    try:
+        p = ff.probe(ad["file"])
+        aw, ah = p.get("width") or 0, p.get("height") or 0
+    except Exception:  # noqa: BLE001
+        aw = ah = 0
+    if not aw or not ah:
+        return 0.12
+    return min(1.0, W * float(ad.get("scale", 0.62)) * ah / aw / H)
 
 
 def _ad_info(path: str) -> dict:
@@ -201,6 +268,28 @@ def _layout_graph_raw(src_info: dict, layout: dict, W: int, H: int) -> str:
             f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[base]")
 
 
+def sub_y(style: dict, layout: dict) -> float:
+    """Vertical centre of the subtitles (share of the frame height). place: auto | top | middle | bottom | custom.
+    auto in «Игра + вебка» = the seam between game and webcam, so the words never cover the streamer's face;
+    in other layouts auto keeps the height set with the slider (old projects look the same)."""
+    place = (style or {}).get("place", "auto")
+    if place == "top":
+        return 0.17
+    if place == "middle":
+        return 0.5
+    if place == "bottom":
+        return 0.84
+    if place == "auto" and (layout or {}).get("mode") == "split":
+        r = max(0.2, min(0.8, float(layout.get("split_ratio", 0.62))))
+        return round(1 - r if layout.get("cam_top") else r, 4)
+    return float((style or {}).get("position", 0.72))
+
+
+def split_title_y(layout: dict, H: int) -> int:
+    """«Игра + вебка»: the title sits in the game part, away from the webcam (and from the face in it)."""
+    return int(H * 0.93) if layout.get("cam_top") else int(H * 0.07)
+
+
 # ---------------------------------------------------------------- account branding templates
 
 def _boundaries(info: dict, layout: dict, W: int, H: int) -> list:
@@ -310,6 +399,15 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
             log.info("Склейка пауз: %d кусков, %.1f с вместо %.1f с", len(keep), sum(b - a for a, b in keep), dur)
             dur = sum(b - a for a, b in keep)
 
+        # ---- hide what is burned into the source (the streamer's own captions, a chat box): blur that area
+        cov = (layout or {}).get("cover") or {}
+        if cov.get("enabled") and float(cov.get("w", 0)) > 0.01 and float(cov.get("h", 0)) > 0.01:
+            cx, cy = max(0.0, float(cov.get("x", 0))), max(0.0, float(cov.get("y", 0)))
+            cw, ch = min(1 - cx, float(cov["w"])), min(1 - cy, float(cov["h"]))
+            graph.append(f"[{vsrc}]split[cva][cvb];[cvb]crop=w='iw*{cw:.4f}':h='ih*{ch:.4f}':x='iw*{cx:.4f}':y='ih*{cy:.4f}',"
+                         f"gblur=sigma=28:steps=3,eq=brightness=-0.04[cvc];[cva][cvc]overlay=x='W*{cx:.4f}':y='H*{cy:.4f}'[cov]")
+            vsrc = "cov"
+
         # ---- layout, optionally a different frame per segment ("кадр на отрезок")
         frames = [f for f in (clip.get("frames") or []) if isinstance(f, dict) and f.get("layout")] if vertical else []
         frames.sort(key=lambda f: float(f.get("at", 0)))
@@ -356,7 +454,8 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
             if keep:
                 words = remap_words(words, tmap)
             if words:
-                write_ass(work / "subs.ass", words, dict(style, _family=fam.get(style.get("font"))), W, H, dur)
+                write_ass(work / "subs.ass", words, dict(style, _family=fam.get(style.get("font")),
+                                                        position=sub_y(style, layout)), W, H, dur)
                 graph.append(f"[{cur}]subtitles=subs.ass:{fontsdir}[sub]")
                 cur = "sub"
 
@@ -374,6 +473,8 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
                 ty = int(seams[-1] + (H - seams[-1]) * 0.62) if len(seams) == 2 else int(H * 0.88)
                 if brand.get("template") == "banner_bottom" and brand.get("banner_file"):
                     ty = int(H * 0.78)
+            if layout.get("mode") == "split":
+                ty = split_title_y(layout, H)
             (work / "title.ass").write_text(
                 build_title_ass(ttext, dict(tcfg, _family=fam.get(tcfg.get("font"))), W, H, dur, ty), "utf-8-sig")
             graph.append(f"[{cur}]subtitles=title.ass:{fontsdir}[ttl]")
@@ -419,15 +520,22 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
         overlays = [a for a in overlays if a not in pausing]
         n_pre = len(overlays) + len(inserts) + len(pausing)
         pre_done = 0
+        # one schedule for all banners shown on top: none of them covers another
+        a_info, a_len, a_h = {}, {}, {}
+        for ad in overlays + pausing:
+            ad.setdefault("id", new_id())
+            a_info[ad["id"]] = _ad_info(ad["file"])
+            a_len[ad["id"]] = _ad_len(ad, a_info[ad["id"]], dur)
+            a_h[ad["id"]] = _ad_height(ad, W, H)
+        plan = plan_ads(overlays + pausing, dur, a_len, a_h)
 
         # ---- "pause" ads: the clip freezes on its current frame (sound muted) while the ad plays on top,
         # then continues from the same spot. Freeze segments are spliced in, later times shift by their length.
         if pausing:
             stops = []  # (clip time, length, ad, info)
             for ad in pausing:
-                ainfo = _ad_info(ad["file"])
-                length = _ad_len(ad, ainfo, dur)
-                stops += [(t, length, ad, ainfo) for t in ad_occurrences(ad, dur)]
+                ainfo, length = a_info[ad["id"]], a_len[ad["id"]]
+                stops += [(t, length, dict(ad, y=plan[ad["id"]]["y"]), ainfo) for t in plan[ad["id"]]["times"]]
             stops.sort(key=lambda x: x[0])
             stops = stops[:30]
             if stops:
@@ -471,11 +579,11 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
                 pre_done += len(pausing)
 
         for ad in overlays:
-            occ = ad_occurrences(ad, dur)
+            occ = plan[ad["id"]]["times"]
             if not occ:
                 continue
-            ainfo = _ad_info(ad["file"])
-            length = _ad_len(ad, ainfo, dur)
+            ad = dict(ad, y=plan[ad["id"]]["y"])
+            ainfo, length = a_info[ad["id"]], a_len[ad["id"]]
             repeat = bool(ad.get("repeat")) and not ad.get("whole")
             period = max(length, float(ad.get("interval", 60))) if repeat else length
             progress(0.02 + 0.08 * pre_done / max(1, n_pre), f"Готовлю рекламу «{ad.get('name', '')}»")

@@ -120,6 +120,24 @@ def _short_out(folder: Path, fname: str) -> Path:
     return folder / (safe_name(stem, room) + ext)
 
 
+# «Автоклипы» waiting for the user's check before rendering: [{pid, mid, rend, channel, at}]
+_PENDING_LOCK = threading.Lock()
+
+
+def _pending_load() -> list:
+    import json
+    try:
+        return json.loads((data_dir() / "autoclip_pending.json").read_text("utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _pending_save(items: list):
+    import json
+    with _PENDING_LOCK:
+        (data_dir() / "autoclip_pending.json").write_text(json.dumps(items, ensure_ascii=False), "utf-8")
+
+
 class Api:
     def __init__(self):
         self._window = None
@@ -331,6 +349,42 @@ class Api:
                 log.warning("Не удалось удалить видео %s: %s", p["source"], e)
         projects.delete(pid)
         return {"removed": len(removed)}
+
+    def delete_projects(self, pids=None, project=True, clips=False, source=False):
+        """Delete several projects (pids=None → all). What goes, independently:
+        project — the project from the list (moments, settings, preview); clips — the rendered clip files;
+        source — the downloaded / imported video. Without the video a project cannot work, so source implies project."""
+        project = bool(project or source)
+        todo = pids if pids else [p["id"] for p in projects.list_projects()]
+        n_proj = n_files = freed = 0
+        for pid in todo:
+            try:
+                p = projects.get(pid)
+            except Exception:  # noqa: BLE001
+                continue
+            files = []
+            if clips:
+                files += [c["output"] for c in p.get("clips", []) if c.get("output")]
+            if source and p.get("source"):
+                files += [p["source"]] + ([p["chat"]] if p.get("chat") else [])
+            for f in files:
+                if f and os.path.isfile(f):
+                    try:
+                        sz = os.path.getsize(f)
+                        os.remove(f)
+                        n_files += 1
+                        freed += sz
+                    except OSError as e:
+                        log.warning("Не удалось удалить %s: %s", f, e)
+            if project:
+                projects.delete(pid)
+                n_proj += 1
+            elif clips:
+                p["clips"] = []
+                projects.save(p)
+        if project:
+            _pending_save([it for it in _pending_load() if it["pid"] not in set(todo)])
+        return {"projects": n_proj, "files": n_files, "freed_mb": round(freed / 1048576)}
 
     def delete_clip(self, pid, clip_id, delete_file=True):
         p = projects.get(pid)
@@ -632,7 +686,33 @@ class Api:
                 "title_overlay": {"enabled": bool(o.get("title", True)), "source": "clip"}}
         if o.get("layout"):
             rend["layout"] = o["layout"]
+        if o.get("sub_place"):  # where the subtitles go: auto (seam in «Игра + вебка») / top / middle / bottom
+            rend["subtitles"] = dict(s["subtitles"], place=o["sub_place"])
+        review = bool(o.get("review", True))  # prepare first, render after the user checked titles and subtitles
         dl = {"quality": o.get("quality", "1080"), "chat": False, "range": "all", "create_project": False}
+
+        def queue(pid, ms, offset):
+            if not review:
+                self.render(pid, ms, dict(rend, index_offset=offset))
+                return
+            p = projects.get(pid)
+            if projects.load_transcript(pid) and rend["subs"]:  # editable subtitle lines
+                for m in ms:
+                    m["subs"] = m.get("subs") or self.lines_from_transcript(pid, m["start"], m["end"])
+                keep = [m for m in p.get("moments", []) if m["id"] not in {x["id"] for x in ms}]
+                projects.update(pid, moments=ms + keep)
+            if rend.get("layout"):
+                lay = dict(rend["layout"])
+                if lay.get("mode") == "split" and lay.get("cam_auto") and ms:
+                    # find the webcam now, so «В редактор» shows the box that will be used (and it can be fixed there)
+                    from core import camdetect
+                    lay = camdetect.apply(lay, p["source"], ms[0]["start"], ms[0]["end"], p.get("info"))
+                    lay["cam_auto"] = False if lay.get("cam") else lay.get("cam_auto")
+                projects.update(pid, layout=lay)
+            pend = _pending_load()
+            pend += [{"pid": pid, "mid": m["id"], "rend": rend, "channel": src.get("channel") or "", "at": time.time()}
+                     for m in ms]
+            _pending_save(pend)
 
         def prep(job, pid, moments, frac):
             """transcript (subtitles / AI titles / long clip cut) + topical titles."""
@@ -692,7 +772,7 @@ class Api:
                             m = {"id": new_id(), "start": 0.0, "end": round(pr["info"]["duration"], 2), "score": 10,
                                  "title": info.get("title") or "Момент", "source": "auto", "reason": "часто пересматривают"}
                             prep(job, pr["id"], [m], base)
-                            self.render(pr["id"], [m], dict(rend, index_offset=queued))
+                            queue(pr["id"], [m], queued)
                             queued += 1
                             made += 1
                     else:
@@ -713,7 +793,7 @@ class Api:
                             raise RuntimeError("не нашлось подходящего момента")
                         ms = ms[:max(1, n_total - made)]
                         prep(job, pr["id"], ms, base)
-                        self.render(pr["id"], ms, dict(rend, index_offset=queued))
+                        queue(pr["id"], ms, queued)
                         queued += len(ms)
                         made += len(ms)
                     if it.get("id"):
@@ -723,13 +803,88 @@ class Api:
                 except Exception as e:  # noqa: BLE001
                     log.warning("Автоклипы: %s — %s", it.get("title"), e)
                     errors.append(f"{(it.get('title') or 'видео')[:40]}: {str(e)[:120]}")
-            job.report(1.0, f"В очередь рендера: {made}")
+            job.report(1.0, f"Готово к проверке: {made}" if review else f"В очередь рендера: {made}")
             if not made:
                 raise RuntimeError("Ни один клип не получился. " + "; ".join(errors[:3]))
-            return {"count": made, "errors": errors}
+            return {"count": made, "errors": errors, "review": review}
 
         name = src.get("channel") or "видео"
         return self._jobs.submit("analyze", f"Автоклипы · {name}", run).id
+
+    # ---- «Автоклипы»: check titles / subtitles before rendering
+    def autoclip_pending(self):
+        out, keep = [], []
+        for it in _pending_load():
+            try:
+                p = projects.get(it["pid"])
+            except Exception:  # noqa: BLE001 — project deleted meanwhile
+                continue
+            m = next((x for x in p.get("moments", []) if x["id"] == it["mid"]), None)
+            if not m:
+                continue
+            keep.append(it)
+            out.append({"pid": it["pid"], "mid": it["mid"], "channel": it.get("channel", ""), "name": p["name"],
+                        "thumb_url": media_url(p["thumb"]) if p.get("thumb") else "",
+                        "title": m.get("title", ""), "title_text": m.get("title_text", ""),
+                        "subs": m.get("subs") or [], "start": m["start"], "end": m["end"],
+                        "layout": p.get("layout") or it["rend"].get("layout") or {}})
+        if len(keep) != len(_pending_load()):
+            _pending_save(keep)
+        return out
+
+    def autoclip_update(self, pid, mid, fields):
+        """Edit one waiting clip: title_text (own title), subs [{s,e,text}]."""
+        p = projects.get(pid)
+        for m in p.get("moments", []):
+            if m["id"] == mid:
+                for k in ("title_text", "subs"):
+                    if k in fields:
+                        m[k] = fields[k]
+        projects.save(p)
+        return True
+
+    def autoclip_render(self, keys=None):
+        """Render waiting clips (all, or [[pid, mid], …]) with the settings chosen on the Autoclips page."""
+        pend = _pending_load()
+        want = {tuple(k) for k in keys} if keys else None
+        go, rest, n = [], [], 0
+        for it in pend:
+            (go if want is None or (it["pid"], it["mid"]) in want else rest).append(it)
+        for i, it in enumerate(go):
+            try:
+                p = projects.get(it["pid"])
+                m = next(x for x in p.get("moments", []) if x["id"] == it["mid"])
+            except Exception:  # noqa: BLE001
+                continue
+            rend = dict(it["rend"], index_offset=i)
+            if p.get("layout"):  # edits made in the editor (webcam box, «скрыть надписи») win
+                rend["layout"] = p["layout"]
+            self.render(it["pid"], [m], rend)
+            n += 1
+        _pending_save(rest)
+        return n
+
+    def autoclip_discard(self, pid, mid, delete=True):
+        _pending_save([it for it in _pending_load() if not (it["pid"] == pid and it["mid"] == mid)])
+        if delete and not any(it["pid"] == pid for it in _pending_load()):
+            self.delete_project(pid, delete_source=True, delete_clips=False)
+        return True
+
+    def face_ref_save(self, b64, name="face.png"):
+        """Screenshot with the streamer's face (pasted with Ctrl+V or chosen with +) → file for the webcam search."""
+        import base64
+        from core import camdetect
+        d = data_dir() / "faces"
+        d.mkdir(parents=True, exist_ok=True)
+        raw = base64.b64decode(b64.split(",", 1)[-1])
+        ext = ".jpg" if raw[:3] == b"\xff\xd8\xff" else ".png"
+        path = d / f"face_{new_id()}{ext}"
+        path.write_bytes(raw)
+        chk = camdetect.ref_check(str(path))
+        if not chk["ok"]:
+            path.unlink(missing_ok=True)
+            return chk
+        return {"ok": True, "path": str(path), "url": media_url(str(path))}
 
     def probe(self, path):
         return ff.probe(path)

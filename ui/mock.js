@@ -88,5 +88,13 @@
     },
     autoclip_run: async () => 'j9', autoclip_history_clear: async () => true,
     detect_cam: async () => ({ ok: true, cam: { x: 0.7344, y: 0.6481, w: 0.2547, h: 0.3241 } }),
+    delete_projects: async (ids, project, clips, source) => ({ projects: project ? (ids || projects).length : 0, files: (clips ? 4 : 0) + (source ? (ids || projects).length : 0), freed_mb: 2350 }),
+    face_ref_save: async () => ({ ok: true, path: 'C:\\face.png', url: M + 'th1.jpg' }),
+    autoclip_pending: async () => window.__pend || (window.__pend = [
+      { pid: 'p1', mid: 'm0', channel: 'streamer', name: 'Самый громкий крик стрима', thumb_url: M + 'th2.jpg', title: 'Крик на весь дом', title_text: '', start: 0, end: 21,
+        subs: [{ s: 0.4, e: 2.6, text: 'ты это видел вообще' }, { s: 2.8, e: 5.1, text: 'я сейчас умру от смеха' }], layout: {} },
+      { pid: 'p3', mid: 'm1', channel: 'streamer', name: 'Клатч 1 против 5', thumb_url: M + 'th3.jpg', title: 'Невозможный клатч', title_text: '', start: 0, end: 34, subs: [], layout: {} }]),
+    autoclip_update: async () => true, autoclip_render: async keys => { const n = keys ? keys.length : (window.__pend || []).length; window.__pend = keys ? window.__pend.filter(p => !keys.some(k => k[0] === p.pid)) : []; return n; },
+    autoclip_discard: async pid => { window.__pend = (window.__pend || []).filter(p => p.pid !== pid); return true; },
   };
 })();
