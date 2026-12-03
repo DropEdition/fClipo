@@ -171,6 +171,31 @@
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 
+  /* mobile / tablet menu: a burger that drops a panel with all links */
+  .burger { display: none; flex: none; width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; cursor: pointer; position: relative; padding: 0; margin-left: 4px; }
+  .burger i { position: absolute; left: 11px; right: 11px; height: 1.5px; background: var(--tx); border-radius: 2px; transition: transform .35s cubic-bezier(.16,1,.3,1), opacity .2s, top .35s cubic-bezier(.16,1,.3,1); }
+  .burger i:nth-child(1) { top: 12px; } .burger i:nth-child(2) { top: 17px; } .burger i:nth-child(3) { top: 22px; }
+  .burger[aria-expanded="true"] i:nth-child(1) { top: 17px; transform: rotate(45deg); }
+  .burger[aria-expanded="true"] i:nth-child(2) { opacity: 0; }
+  .burger[aria-expanded="true"] i:nth-child(3) { top: 17px; transform: rotate(-45deg); }
+  .mnav { position: fixed; top: 63px; left: 0; right: 0; z-index: 29; background: rgba(18,18,17,.97); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line);
+    opacity: 0; transform: translateY(-10px); pointer-events: none; transition: opacity .3s ease, transform .4s cubic-bezier(.16,1,.3,1); max-height: calc(100vh - 63px); overflow-y: auto; }
+  .mnav.open { opacity: 1; transform: none; pointer-events: auto; }
+  .mnav .w { padding: 8px 0 20px; display: flex; flex-direction: column; }
+  .mnav a { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px; border-top: 1px solid var(--line); font-size: 17px; font-weight: 500; text-decoration: none;
+    opacity: 0; transform: translateY(-6px); transition: opacity .3s ease, transform .4s cubic-bezier(.16,1,.3,1), color .15s; }
+  .mnav a:first-child { border-top: 0; }
+  .mnav a span { color: var(--tx3); font-size: 13px; font-weight: 400; }
+  .mnav a:hover { color: var(--acc); }
+  .mnav.open a { opacity: 1; transform: none; }
+  .mnav .b { margin-top: 14px; justify-content: center; border-top: 0; color: var(--acc-ink); }
+  .mnav .b:hover { color: var(--acc-ink); }
+  @media (max-width: 900px) {
+    header nav { display: none; }
+    header .b.sm { margin-left: auto; }
+    .burger { display: block; }
+  }
+
   /* the sticky header must not cover the download block when a button scrolls to it */
   section, #safety { scroll-margin-top: 76px; }
 
@@ -278,7 +303,15 @@
   <a class="logo" href="#"><img src="img/icon.png" alt="">fClipo</a>
   <nav><a href="#features">Возможности</a><a href="#screens">Интерфейс</a><a href="#faq">Вопросы</a><a href="devlog.html">Dev-log</a><a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Код</a><a href="#terms">Условия</a></nav>
   <a class="b sm" href="#download">Скачать</a>
+  <button class="burger" type="button" aria-label="Меню" aria-expanded="false" aria-controls="mnav"><i></i><i></i><i></i></button>
 </div></header>
+<nav class="mnav" id="mnav" aria-label="Меню"><div class="w">
+  <a href="#features">Возможности</a><a href="#screens">Интерфейс</a><a href="#faq">Вопросы</a>
+  <a href="devlog.html">Dev-log <span>что нового и известные проблемы</span></a>
+  <a href="https://github.com/DropEdition/fClipo" target="_blank" rel="noopener">Код на GitHub <span>открытый код</span></a>
+  <a href="#terms">Условия использования</a>
+  <a class="b acc" href="#download">Скачать для Windows</a>
+</div></nav>
 
 <main>
   <div class="w hero">
@@ -485,6 +518,18 @@
   modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeModal));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
   if (location.hash === '#terms') openModal();
+
+  // mobile / tablet menu
+  const burger = document.querySelector('.burger'), mnav = document.getElementById('mnav');
+  const setMenu = open => {
+    burger.setAttribute('aria-expanded', open); mnav.classList.toggle('open', open);
+    mnav.querySelectorAll('a').forEach((a, i) => a.style.transitionDelay = open ? i * 0.035 + 's' : '0s');
+  };
+  burger.addEventListener('click', e => { e.stopPropagation(); setMenu(!mnav.classList.contains('open')); });
+  mnav.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('click', e => { if (mnav.classList.contains('open') && !mnav.contains(e.target)) setMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+  addEventListener('resize', () => { if (innerWidth > 900) setMenu(false); });
 
   // «Скачать» buttons at the top scroll down to the download block — every time, even if the address already ends with #download
   document.querySelectorAll('a[href="#download"]').forEach(a => a.addEventListener('click', e => {
