@@ -3,6 +3,7 @@
 'use strict';
 
 const WHISPER_MODELS = [
+  ['auto', 'Авто', 'Turbo на видеокарте NVIDIA, Small на процессоре', 'по умолчанию'],
   ['tiny', 'Tiny', 'очень быстро, грубо'], ['base', 'Base', 'быстро'], ['small', 'Small', 'баланс'],
   ['medium', 'Medium', 'точнее, медленнее'], ['large-v3-turbo', 'Turbo', 'точно и быстро', 'лучший выбор'],
   ['large-v3', 'Large v3', 'максимум точности'],

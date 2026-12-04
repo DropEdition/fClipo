@@ -118,8 +118,32 @@ _PROMPTS = {
 }
 
 
-def _whisper_kwargs(s: dict, lang) -> dict:
-    vocab = (s.get("whisper_vocab") or "").strip()
+def resolve_model(name: str, device_pref: str) -> str:
+    """«auto»: Turbo when the NVIDIA card can run it, Small on the processor (Turbo on a CPU is very slow)."""
+    if name != "auto":
+        return name
+    gpu = device_pref != "cpu" and cuda_available() and cuda_libs_ok()
+    return "large-v3-turbo" if gpu else "small"
+
+
+def _context_words(context: str, limit: int = 12) -> str:
+    """Names from the video / channel title («ZLOYn — МАРАФОН GTA») → hints so Whisper spells nicknames right."""
+    if not context:
+        return ""
+    words, seen = [], set()
+    for w in re.findall(r"[A-Za-zА-Яа-яЁё0-9][\w'’-]{2,}", context):
+        k = w.lower()
+        if k in seen or sum(c.isdigit() for c in k) >= 3 or k in ("стрим", "день", "часть", "the", "and", "для", "это", "как"):
+            continue
+        seen.add(k)
+        words.append(w)
+        if len(words) >= limit:
+            break
+    return ", ".join(words)
+
+
+def _whisper_kwargs(s: dict, lang, context: str = None) -> dict:
+    vocab = ", ".join(x for x in ((s.get("whisper_vocab") or "").strip(), _context_words(context)) if x)
     prompt = _PROMPTS.get(lang or "", "")
     if vocab:
         prompt = (prompt + " " + vocab).strip()
@@ -168,8 +192,9 @@ def _clean_segments(out: list) -> list:
 
 
 def transcribe(path: str, on_progress=None, cancel: threading.Event = None, engine: str = None,
-               start: float = 0.0, end: float = None, model_name: str = None) -> dict:
-    """Whole file, or only [start, end] (re-recognize one clip more accurately). Times are absolute."""
+               start: float = 0.0, end: float = None, model_name: str = None, context: str = None) -> dict:
+    """Whole file, or only [start, end] (re-recognize one clip more accurately). Times are absolute.
+    context: video / channel title — its names are suggested to Whisper (nicknames, games)."""
     s = load_settings()
     engine = engine or s["whisper_engine"]
     lang = s.get("language") or None
@@ -187,7 +212,7 @@ def transcribe(path: str, on_progress=None, cancel: threading.Event = None, engi
     if not whisper_available():
         raise RuntimeError("Faster-Whisper не установлен. Выберите в Настройках «Распознавание: через API» "
                            "или установите полную версию fClipo.")
-    name = model_name or s["whisper_model"]
+    name = resolve_model(model_name or s["whisper_model"], s["whisper_device"])
     prog(0.01, f"Загрузка модели Whisper {name} (первый раз скачивается)")
     model = _get_model(name, s["whisper_device"])
     out = []
@@ -197,7 +222,7 @@ def transcribe(path: str, on_progress=None, cancel: threading.Event = None, engi
     for st, pcm in _pcm_chunks(path, duration, 600.0, cancel, offset=start):
         if pcm.size < 1600:
             continue
-        kw = _whisper_kwargs(s, detected)
+        kw = _whisper_kwargs(s, detected, context)
 
         def on_seg(seg, st=st):
             if cancel is not None and cancel.is_set():
@@ -216,7 +241,7 @@ def transcribe(path: str, on_progress=None, cancel: threading.Event = None, engi
                 from faster_whisper import WhisperModel
                 _model_cache[(name, "cpu")] = model = WhisperModel(
                     name, device="cpu", compute_type="int8", download_root=str(data_dir() / "models"))
-            segments, info = _model_transcribe(model, pcm, _whisper_kwargs(s, detected), on_seg)
+            segments, info = _model_transcribe(model, pcm, _whisper_kwargs(s, detected, context), on_seg)
         detected = detected or info.language
         for seg in segments:
             if cancel is not None and cancel.is_set():

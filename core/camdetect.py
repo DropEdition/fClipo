@@ -292,8 +292,8 @@ def _grow(face, s, gx, gy, w, h, content):
     return box, ev
 
 
-def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, ref: str = None) -> dict:
-    """{cam: {x,y,w,h}, frames, sides, match?} or {cam: None, reason, fullcam?}.
+def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, ref: str = None, n: int = 12) -> dict:
+    """{cam: {x,y,w,h}, frames, sides, match?, alts: [other likely webcams]} or {cam: None, reason, fullcam?}.
     ref: screenshot with the streamer's face — the candidate that looks like it wins, even without visible borders."""
     info = info or ff.probe(src)
     dur = float(info.get("duration") or 0)
@@ -302,14 +302,13 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, r
     if b - a < 1:
         a, b = 0.0, dur
     ref_emb = ref_embedding(ref) if ref and os.path.exists(ref) else None
-    key = (os.path.abspath(src), int(a), int(b), ref if ref_emb is not None else None)
+    key = (os.path.abspath(src), int(a), int(b), ref if ref_emb is not None else None, n)
     with _lock:
         if key in _cache:
             return _cache[key]
     vw, vh = info.get("width") or 1920, info.get("height") or 1080
     w = AW
     h = int(round(w * vh / vw / 2)) * 2
-    n = 12
     frames = _frames(src, [a + (b - a) * (i + 0.5) / n for i in range(n)], w, h)
     res = {"cam": None, "reason": "лицо стримера не найдено"}
     if len(frames) < 3:
@@ -317,7 +316,7 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, r
     else:
         faces = _faces(frames)
         cands = [c for c in _merge(_clusters(faces, len(frames))) if c["s"] < w * 0.14]
-        best = None
+        best, scored = None, []
         content = _content(frames)
         if cands:
             gx, gy = _edge_maps(frames)
@@ -330,6 +329,7 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, r
                               or [-1.0])
                     if sim >= SAME_PERSON:
                         score += 3 + 3 * sim  # the face from the screenshot beats every other cue
+                scored.append((score, box, c["seen"], ev, sim))
                 if best is None or score > best[0]:
                     best = (score, box, c["seen"], ev, sim)
         matched = best is not None and best[4] >= SAME_PERSON
@@ -337,6 +337,18 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, r
         # or it is the face from the user's screenshot
         if best and (matched or best[3] >= 2 or best[2] >= len(frames) * 0.75):
             res = {"cam": best[1], "frames": best[2], "sides": best[3]}
+            bc = next((c for c, sc in zip(cands[:8], scored) if sc is best), None)
+            embs = [_embed(frames[fi], row) for fi, row in (bc or {}).get("reps", [])[:1] if row is not None]
+            if embs and embs[0] is not None:
+                res["_emb"] = embs[0]  # whose face this is — track() checks that a moved webcam shows the same person
+            # other places that look like a webcam too (a second camera, a face in the game) — «Другая вебка»
+            alts = []
+            for sc in sorted(scored, key=lambda t: -t[0]):
+                if sc is best or not (sc[3] >= 2 or sc[2] >= len(frames) * 0.5 or sc[4] >= SAME_PERSON):
+                    continue
+                if all(_far(sc[1], o) for o in [best[1]] + alts):
+                    alts.append(sc[1])
+            res["alts"] = alts[:4]
             if ref_emb is not None:
                 res["match"] = round(best[4], 3)
                 if not matched:
@@ -352,6 +364,60 @@ def detect(src: str, start: float = 0.0, end: float = None, info: dict = None, r
     with _lock:
         _cache[key] = res
     return res
+
+
+def _far(c1: dict, c2: dict) -> bool:
+    """Two webcam boxes in clearly different places (centres apart by more than half a box)."""
+    dx = abs((c1["x"] + c1["w"] / 2) - (c2["x"] + c2["w"] / 2))
+    dy = abs((c1["y"] + c1["h"] / 2) - (c2["y"] + c2["h"] / 2))
+    return dx > 0.5 * min(c1["w"], c2["w"]) or dy > 0.5 * min(c1["h"], c2["h"])
+
+
+def track(src: str, start: float, end: float, info: dict = None, ref: str = None, step: float = 10.0) -> list:
+    """A webcam that moves during the clip: [(seconds from clip start, box), …] — one entry per position,
+    or [] when the camera stays in one place (or nothing reliable was found)."""
+    info = info or ff.probe(src)
+    a = max(0.0, float(start or 0))
+    b = min(float(info.get("duration") or end or 0), float(end)) if end else float(info.get("duration") or 0)
+    if b - a < step * 1.6:
+        return []
+    base = detect(src, a, b, info, ref)
+    if not base.get("cam"):
+        return []
+    k = max(2, min(8, int(round((b - a) / step))))
+    who = base.get("_emb")
+
+    def look(s0, s1):
+        r = detect(src, s0, s1, info, ref, n=6)
+        # trust a window only with clear evidence (its borders, or the face from the screenshot)
+        # and only when it shows the same person as the whole clip — not a face in the game
+        if not r.get("cam") or not (r.get("sides", 0) >= 3 or r.get("match", -1) >= SAME_PERSON):
+            return None
+        if who is not None and r.get("_emb") is not None and _similar(who, r["_emb"]) < SAME_PERSON:
+            return None
+        return r["cam"]
+
+    segs = []
+    for i in range(k):
+        s0, s1 = a + (b - a) * i / k, a + (b - a) * (i + 1) / k
+        cam = look(s0, s1) or (segs[-1][1] if segs else base["cam"])
+        if not segs:
+            segs.append((0.0, cam))
+        elif _far(cam, segs[-1][1]):
+            # the move happened somewhere in the previous window: narrow it down by halves
+            lo, hi = a + (b - a) * (i - 1) / k, s0
+            for _ in range(2):
+                mid = (lo + hi) / 2
+                c = look(mid, hi)
+                if c is not None and not _far(c, cam):
+                    hi = mid
+                else:
+                    lo = mid
+            segs.append((round(hi - a, 2), cam))
+    if len(segs) < 2:
+        return []
+    log.info("Вебка двигается в %s [%d–%d с]: %d положений", os.path.basename(src), int(a), int(b), len(segs))
+    return segs
 
 
 def apply(layout: dict, src: str, start: float, end: float, info: dict = None) -> dict:

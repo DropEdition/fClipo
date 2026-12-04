@@ -666,9 +666,10 @@ function tabFrame() {
     `<p class="hint">Видео по центру, сверху и снизу — размытая копия. Хорошо для любых стримов.</p>`;
   if (L.mode === 'crop') o.innerHTML = sl('crop_x', 'Сдвиг по горизонтали', 0, 1, 0.01, L.crop_x ?? 0.5, v => Math.round(v * 100) + '%') +
     sl('zoom', 'Приближение', 1, 2, 0.01, L.zoom || 1, v => (+v).toFixed(2) + '×');
-  if (L.mode === 'split') o.innerHTML = `<button class="btn pri" id="fcam">${ic('target', 15)}Найти вебку автоматически</button>
+  if (L.mode === 'split') o.innerHTML = `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn pri" id="fcam">${ic('target', 15)}Найти вебку автоматически</button>
+    <button class="btn" id="fcam2" ${E.camOpts?.length > 1 ? '' : 'hidden'}>${ic('refresh', 15)}Другая вебка</button></div>
     <p class="hint">Программа ищет лицо стримера и ставит рамку <b style="color:var(--hot)">ВЕБКА</b> по краям окна камеры. Рамки можно поправить вручную: перетащите на видео слева, уголок — размер.</p>
-    <label class="tg"><span class="sw"><input type="checkbox" id="camauto" ${L.cam_auto ? 'checked' : ''}><i></i></span>Искать вебку в каждом клипе <span class="sub">если камера двигается</span></label>` +
+    <label class="tg"><span class="sw"><input type="checkbox" id="camauto" ${L.cam_auto ? 'checked' : ''}><i></i></span>Искать вебку в каждом клипе <span class="sub">и следить за ней, если камера двигается</span></label>` +
     `<div class="field"><label>Вебка в ролике</label><div class="seg" id="camtopv"><button data-v="0" class="${!L.cam_top ? 'on' : ''}">Снизу</button><button data-v="1" class="${L.cam_top ? 'on' : ''}">Сверху</button></div></div>` +
     sl('split_ratio', 'Высота игры', 0.3, 0.75, 0.01, L.split_ratio || 0.62, v => Math.round(v * 100) + '%') +
     `<button class="btn sm" id="rstr">${ic('refresh', 14)}Сбросить рамки</button>`;
@@ -681,6 +682,7 @@ function tabFrame() {
   $$('#camtopv button').forEach(b => b.onclick = () => { L.cam_top = b.dataset.v === '1'; $$('#camtopv button').forEach(q => q.classList.toggle('on', q === b)); E.dirty = true; saveLook(); });
   if ($('#camauto')) $('#camauto').onchange = e => { L.cam_auto = e.target.checked; saveLook(); };
   if ($('#fcam')) $('#fcam').onclick = () => findCam(false);
+  if ($('#fcam2')) $('#fcam2').onclick = nextCam;
   if ($('#rstr')) $('#rstr').onclick = () => {
     L.game = { x: 0, y: 0, w: 1, h: 1 }; L.cam = { x: 0, y: 0.62, w: 0.27, h: 0.38 }; L.cam_auto = false; saveLook(); drawRects(); tabFrame();
   };
@@ -710,6 +712,8 @@ async function findCam(silent) {
   try { r = await api.detect_cam(E.p.id, null, null); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
   if (b && b.isConnected) { b.disabled = false; b.innerHTML = `${ic('target', 15)}Найти вебку автоматически`; }
   if (r.ok && r.cam) {
+    E.camOpts = [r.cam, ...(r.alts || [])]; E.camIdx = 0;
+    const b2 = $('#fcam2'); if (b2) b2.hidden = E.camOpts.length < 2;
     L.cam = r.cam; L.cam_auto = true; saveLook(); drawRects(); E.dirty = true;
     const c = $('#camauto'); if (c) c.checked = true;
     toast('ok', 'Вебка найдена — рамка поставлена по краям камеры');
@@ -718,6 +722,16 @@ async function findCam(silent) {
   } else if (!silent) {
     toast('err', `Вебку не нашёл${r.error ? ': ' + r.error : ''}. Поставьте рамку вручную.`);
   }
+}
+// «Другая вебка»: the next place that also looks like a webcam (second camera, a face in the game…)
+function nextCam() {
+  const L = curLayout(), o = E.camOpts || [];
+  if (o.length < 2) return;
+  E.camIdx = ((E.camIdx || 0) + 1) % o.length;
+  L.cam = { ...o[E.camIdx] }; L.cam_auto = false;  // the chosen box is kept for every clip
+  const c = $('#camauto'); if (c) c.checked = false;
+  saveLook(); drawRects(); E.dirty = true;
+  toast('ok', `Вебка ${E.camIdx + 1} из ${o.length} — рамка закреплена для всех клипов`);
 }
 function drawRects() {
   const box = $('#rects');
@@ -1762,6 +1776,7 @@ function pageSettings(m) {
       </div></div>
       <div class="field"><label>Качество</label><div class="seg" id="qual">${[['fast', 'Быстро'], ['balanced', 'Баланс'], ['high', 'Максимум']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</div></div>
       <div class="field"><label>Папка для клипов</label><div class="row"><input class="inp" id="odir" value="${esc(s.output_dir)}"><button class="btn" id="odirb">${ic('folder', 15)}</button></div></div>
+      <label class="tg"><span class="sw"><input type="checkbox" id="ocover" ${s.cover_image !== false ? 'checked' : ''}><i></i></span>Обложка к каждому клипу <span class="sub">картинка .jpg с заголовком рядом с роликом</span></label>
       <div class="field"><label>FFmpeg ${S.boot.ffmpeg ? `<span class="chip ok">${ic('check', 11)}найден</span>` : '<span class="chip err">не найден</span>'}</label>
         <div class="row"><input class="inp mono" id="ffp" placeholder="${esc(S.boot.ffmpeg || 'Путь к ffmpeg.exe или папке bin')}" value="${esc(s.ffmpeg_path)}"><button class="btn" id="ffb">${ic('folder', 15)}</button></div></div></div></div>
 
@@ -1782,7 +1797,10 @@ function pageSettings(m) {
     <div class="card"><h3>${ic('download', 17)}Загрузчик</h3><div class="desc">yt-dlp: Twitch, YouTube, Kick и др.</div><div class="stack">
       <div class="grid2"><div class="field"><label>Одновременных загрузок</label><input class="inp" id="dth" type="number" min="1" max="10" value="${s.download.threads}"></div>
         <div class="field"><label>Потоков на файл</label><input class="inp" id="dfr" type="number" min="1" max="32" value="${s.download.fragments}"></div></div>
-      <div class="field"><label>Прокси</label><input class="inp mono" id="dpx" placeholder="http://user:pass@host:port или socks5://..." value="${esc(s.download.proxy)}"></div></div></div>
+      <div class="field"><label>Прокси</label><input class="inp mono" id="dpx" placeholder="http://user:pass@host:port или socks5://..." value="${esc(s.download.proxy)}"></div>
+      <div class="field"><label>Версия загрузчика</label><div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip" id="ytv">…</span>
+        <button class="btn sm" id="ytup">${ic('refresh', 14)}Обновить загрузчик</button><button class="btn sm ghost hidden" id="ytrs">Вернуть встроенный</button></div>
+        <span class="hint">Если Twitch, Kick или YouTube перестали скачиваться — обычно они поменяли сайт. Обновление берёт свежий yt-dlp с официального PyPI и проверяет файл.</span></div></div></div>
 
     <div class="card"><h3>${ic('target', 17)}Поиск моментов по умолчанию</h3><div class="desc">Можно менять перед каждым анализом</div><div class="stack">
       <div class="grid3"><div class="field"><label>Клипов</label><input class="inp" id="hc" type="number" value="${s.highlights.count}"></div>
@@ -1834,12 +1852,25 @@ function pageSettings(m) {
   $('#ffp').onchange = e => { s.ffmpeg_path = e.target.value; save(); };
   $('#ffb').onclick = async () => { const f = await api.pick_files('exe'); if (f[0]) { s.ffmpeg_path = f[0]; $('#ffp').value = f[0]; save(); } };
   const num = (id, fn) => $(id).oninput = e => { fn(+e.target.value); save(); };
+  // yt-dlp: version in use, update from PyPI, back to the built-in one
+  const ytShow = r => { $('#ytv').textContent = `yt-dlp ${r.version}${r.updated ? ' · обновлённый' : ' · встроенный'}`; $('#ytrs').classList.toggle('hidden', !r.updated); };
+  api.ytdlp_info().then(ytShow).catch(() => { $('#ytv').textContent = 'yt-dlp'; });
+  $('#ytup').onclick = async () => {
+    const b = $('#ytup'); b.disabled = true; b.innerHTML = `${ic('refresh', 14)}Проверяю…`;
+    try {
+      const r = await api.ytdlp_update();
+      if (!r.ok) toast('err', r.error); else toast('ok', r.message);
+      if (r.ok && r.updated) $('#ytv').textContent = `yt-dlp ${r.version} · после перезапуска`;
+    } finally { b.disabled = false; b.innerHTML = `${ic('refresh', 14)}Обновить загрузчик`; }
+  };
+  $('#ytrs').onclick = async () => { await api.ytdlp_reset(); toast('ok', 'После перезапуска будет встроенный загрузчик'); $('#ytrs').classList.add('hidden'); };
   num('#dth', v => s.download.threads = clamp(v | 0, 1, 10));
   num('#dfr', v => s.download.fragments = clamp(v | 0, 1, 32));
   $('#dpx').oninput = e => { s.download.proxy = e.target.value.trim(); save(); };
   num('#hc', v => s.highlights.count = clamp(v | 0, 1, 200));
   num('#hmin', v => s.highlights.min_len = clamp(v, 3, 600));
   num('#hmax', v => s.highlights.max_len = clamp(v, 5, 900));
+  $('#ocover').onchange = e => { s.cover_image = e.target.checked; save(); };
   [['#hau', 'use_audio'], ['#hch', 'use_chat'], ['#hsp', 'use_speech'], ['#hsc', 'use_scenes']].forEach(([id, k]) => $(id).onchange = e => { s.highlights[k] = e.target.checked; save(); });
   $('#logs').onclick = async () => {
     const l = await api.logs();

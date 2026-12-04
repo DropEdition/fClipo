@@ -1,6 +1,6 @@
 ; Inno Setup 6 script for fClipo
 #define AppName "fClipo"
-#define AppVer "1.4.0"
+#define AppVer "1.5.0"
 
 [Setup]
 AppId={{8F3C6A1E-6B7D-4C2A-9E51-F0C11B0A1E77}

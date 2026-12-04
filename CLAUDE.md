@@ -34,7 +34,15 @@
 - Скрыть надписи: `layout.cover` {enabled,x,y,w,h} — до раскладки область исходника размывается (`gblur`); превью — `coverSrc` в `app.js`. Рамка «СКРЫТЬ» в `drawRects`.
 - Место субтитров: `subtitles.place` auto|top|middle|bottom|custom → `render.sub_y` / JS `subY`. auto в «Игра + вебка» = стык игры и вебки (не на лице); заголовок в split → `split_title_y` (в части с игрой).
 - Автоклипы: `review` (по умолчанию) — клипы готовятся без рендера в `%APPDATA%\fClipo\autoclip_pending.json`; найденная рамка вебки сразу пишется в `project.layout`. `Api.autoclip_pending/update/render/discard`; блок «Проверьте перед рендером» на странице.
-- Удаление проектов: `Api.delete_projects(pids|None, project, clips, source)`; окно `deleteProjectsModal` (одна корзина, «Выбрать», «Удалить все»).
+- Удаление проектов: `Api.delete_projects(pids|None, project, clips, source)`; окно `deleteProjectsModal` (одна корзина, «Выбрать», «Удалить все»). Вместе с клипом удаляются его `.jpg`-обложка и `.txt`-подпись.
+- v1.5:
+  - Вебка в движении: `camdetect.track()` — окна ~10 с по 6 кадров, окно принимается только при видимых краях (`sides>=3`) или совпадении со скриншотом И если лицо то же (SFace против `_emb` всего клипа); момент переезда уточняется делением пополам. `render_clip` при `cam_auto` без своих `frames` превращает это в `frames` (по одному на положение, `cam_auto=False`).
+  - «Другая вебка»: `detect()` отдаёт `alts` (другие кандидаты с краями/частым лицом/совпадением, не рядом с лучшим); `Api.detect_cam` → `E.camOpts`, `nextCam()` в `app.js` закрепляет рамку (`cam_auto=false`).
+  - Обложка: после рендера кадр готового клипа (на 1,5 с, с заголовком) → `<клип>.jpg`; настройка `cover_image`.
+  - Загрузчик обновляется сам: `core/ytdlp_update.py` — колесо yt-dlp с PyPI (sha256) в `%APPDATA%\fClipo\ytdlp\<ver>`, `current.txt`; `_Finder` в `sys.meta_path[0]` подменяет встроенный пакет (`activate()` вызывают `downloader` и `autoclip` при импорте). Кнопки в «Настройки → Загрузчик».
+  - Одно окно: мьютекс `Local\fClipo_single_instance` в `main()`; второй запуск выводит окно «fClipo» вперёд. Не действует при `FCLIPO_WV_DATA`.
+  - Whisper «auto» (`transcribe.resolve_model`): large-v3-turbo на CUDA, small на CPU; слова из названия проекта → hotwords/prompt (`_context_words`).
+  - Автоклипы: мало свежих клипов → период расширяется день→неделя→месяц→6м→год→всё, в ответе `period` и пояснение.
 - `core/transcribe.py` — Whisper: аудио декодируется через ffmpeg в float32-чанки по 10 мин (PyAV не используется — у него менялся API). `core/downloader.py`, `core/assistant.py` (встроенный помощник: справка о приложении + лог).
 - `core/titler.py` — ИИ-заголовки «по теме фрагмента» (речь пакетом, кадры для фрагментов без речи). `core/gpu.py` — список видеокарт через WMI.
 - Заголовок на видео: `render.py` пишет `title.ass` и ставит его в размытую зону (`_boundaries`). Настройки — `settings.title_overlay`, у проекта — `project.title_overlay`.

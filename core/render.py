@@ -410,6 +410,15 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
 
         # ---- layout, optionally a different frame per segment ("кадр на отрезок")
         frames = [f for f in (clip.get("frames") or []) if isinstance(f, dict) and f.get("layout")] if vertical else []
+        if vertical and not frames and layout.get("mode") == "split" and layout.get("cam_auto"):
+            # a webcam that moves around the screen: one frame segment per camera position
+            try:
+                from . import camdetect
+                moves = camdetect.track(src, start, end, info, layout.get("cam_ref"))
+            except Exception as e:  # noqa: BLE001
+                log.warning("Слежение за вебкой не удалось: %s", e)
+                moves = []
+            frames = [{"at": t, "layout": {"cam": box, "cam_auto": False}} for t, box in moves]
         frames.sort(key=lambda f: float(f.get("at", 0)))
         cuts = []
         for i, f in enumerate(frames):
@@ -714,6 +723,13 @@ def render_clip(src: str, clip: dict, opts: dict, on_progress=None,
             else:
                 raise
         shutil.move(str(tmp_out), str(out_path))
+        if opts.get("cover", s.get("cover_image", True)):
+            # a cover picture next to the clip (same name, .jpg): a frame of the finished clip, title included
+            try:
+                ff.run([ff.find_tool(), "-v", "error", "-y", "-ss", f"{min(1.5, total / 3):.2f}", "-i", str(out_path),
+                        "-frames:v", "1", "-q:v", "2", str(out_path.with_suffix(".jpg"))], timeout=60)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Обложка не сохранилась: %s", e)
         progress(1.0, "Готово")
         return str(out_path)
     finally:

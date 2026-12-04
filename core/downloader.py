@@ -4,6 +4,9 @@ from pathlib import Path
 
 from . import ffmpeg as ff
 from .util import load_settings, log
+from . import ytdlp_update
+
+ytdlp_update.activate()  # a yt-dlp updated from Settings wins over the built-in one
 
 
 def ytdlp_available() -> bool:

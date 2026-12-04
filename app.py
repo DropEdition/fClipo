@@ -364,7 +364,9 @@ class Api:
                 continue
             files = []
             if clips:
-                files += [c["output"] for c in p.get("clips", []) if c.get("output")]
+                for c in p.get("clips", []):
+                    if c.get("output"):  # the clip, its cover and caption
+                        files += [c["output"]] + [str(Path(c["output"]).with_suffix(x)) for x in (".jpg", ".txt")]
             if source and p.get("source"):
                 files += [p["source"]] + ([p["chat"]] if p.get("chat") else [])
             for f in files:
@@ -471,7 +473,7 @@ class Api:
 
         def run(job):
             part = transcribe.transcribe(p["source"], job.report, job.cancel, start=max(0, start - 0.5), end=end + 0.5,
-                                         model_name=model or None)
+                                         model_name=model or None, context=p.get("name"))
             tr = transcribe.merge_range(projects.load_transcript(pid), part, max(0, start - 0.5), end + 0.5)
             projects.save_transcript(pid, tr)
             return {"segments": len(part.get("segments", [])), "start": start, "end": end}
@@ -510,7 +512,7 @@ class Api:
             want_speech = opts.get("speech", True)
             if want_speech and (tr is None or opts.get("retranscribe")):
                 if s["whisper_engine"] == "api" or transcribe.whisper_available():
-                    tr = transcribe.transcribe(src, lambda f, m=None: job.report(0.5 * f, m), job.cancel)
+                    tr = transcribe.transcribe(src, lambda f, m=None: job.report(0.5 * f, m), job.cancel, context=p.get("name"))
                     projects.save_transcript(pid, tr)
                 else:
                     job.report(0.05, "Whisper не установлен — анализ без речи")
@@ -632,7 +634,7 @@ class Api:
             if opts.get("transcribe") and projects.load_transcript(pid) is None:
                 s = load_settings()
                 if s["whisper_engine"] == "api" or transcribe.whisper_available():
-                    tr = transcribe.transcribe(p["source"], lambda f, m=None: job.report(0.6 * f, m), job.cancel)
+                    tr = transcribe.transcribe(p["source"], lambda f, m=None: job.report(0.6 * f, m), job.cancel, context=p.get("name"))
                     projects.save_transcript(pid, tr)
             parts = slicer.slice_video(p["source"], p["info"]["duration"], opts,
                                        lambda f, m=None: job.report(0.6 + 0.4 * f, m), job.cancel)
@@ -721,7 +723,7 @@ class Api:
             need_tr = rend["subs"] or rend["title_overlay"]["enabled"] or any(m["end"] - m["start"] > hi for m in moments)
             if need_tr and tr is None and (s["whisper_engine"] == "api" or transcribe.whisper_available()):
                 job.report(frac, "Распознаю речь")
-                tr = transcribe.transcribe(p["source"], None, job.cancel)
+                tr = transcribe.transcribe(p["source"], None, job.cancel, context=p.get("name"))
                 projects.save_transcript(pid, tr)
             if rend["title_overlay"]["enabled"] and ai.is_configured():
                 job.report(frac, "ИИ придумывает заголовок")
@@ -740,7 +742,7 @@ class Api:
             p = projects.get(pid)
             tr = projects.load_transcript(pid)
             if tr is None and (s["whisper_engine"] == "api" or transcribe.whisper_available()):
-                tr = transcribe.transcribe(p["source"], None, job.cancel)
+                tr = transcribe.transcribe(p["source"], None, job.cancel, context=p.get("name"))
                 projects.save_transcript(pid, tr)
             res = highlights.detect(p["source"], dur, tr, None, {"count": n, "min_len": lo, "max_len": hi}, None, job.cancel)
             return res["moments"][:n]
@@ -900,7 +902,8 @@ class Api:
         except Exception as e:  # noqa: BLE001
             log.warning("Поиск вебки: %s", e)
             return {"ok": False, "error": str(e)[:200]}
-        return {"ok": bool(r.get("cam")), "cam": r.get("cam"), "error": r.get("reason"), "fullcam": r.get("fullcam", False)}
+        return {"ok": bool(r.get("cam")), "cam": r.get("cam"), "alts": r.get("alts") or [], "error": r.get("reason"),
+                "fullcam": r.get("fullcam", False)}
 
     def slice_preview(self, duration, opts):
         return slicer.plan(float(duration), opts, None)
@@ -959,6 +962,19 @@ class Api:
         return True
 
     # ---- downloads
+    def ytdlp_info(self):
+        from core import ytdlp_update
+        return ytdlp_update.info()
+
+    def ytdlp_update(self):
+        """Settings → «Обновить загрузчик»: newest yt-dlp from PyPI (works after restart)."""
+        from core import ytdlp_update
+        return ytdlp_update.update()
+
+    def ytdlp_reset(self):
+        from core import ytdlp_update
+        return ytdlp_update.reset()
+
     def url_info(self, url):
         try:
             return {"ok": True, **downloader.info(url)}
@@ -1177,7 +1193,32 @@ def _reset_ui_cache():
 WEBVIEW_ARGS = "--disable-features=ElasticOverscroll --disable-frame-rate-limit"
 
 
+_INSTANCE_MUTEX = None
+
+
+def _already_running() -> bool:
+    """One fClipo at a time: a second window shares the WebView2 profile, ignores the smoothness switches and lags.
+    If fClipo is already open, bring that window to the front instead. Test runs with their own profile
+    (FCLIPO_WV_DATA) may run side by side."""
+    global _INSTANCE_MUTEX
+    if os.name != "nt" or os.environ.get("FCLIPO_WV_DATA"):
+        return False
+    import ctypes
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    _INSTANCE_MUTEX = k32.CreateMutexW(None, False, "Local\\fClipo_single_instance")
+    if k32.GetLastError() != 183:  # ERROR_ALREADY_EXISTS
+        return False
+    hwnd = u32.FindWindowW(None, APP_NAME)
+    if hwnd:
+        u32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        u32.SetForegroundWindow(hwnd)
+    log.info("fClipo уже открыт — показываю его окно")
+    return True
+
+
 def main():
+    if _already_running():
+        return
     import webview
     _reset_ui_cache()
     # read by WebView2 when its browser process starts (a running fClipo instance keeps its old switches)

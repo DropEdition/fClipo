@@ -143,7 +143,7 @@ DEFAULT_SETTINGS = {
     "encoder": "auto",          # auto | nvenc | amf | qsv | cpu
     "quality": "high",          # fast | balanced | high
     "whisper_engine": "local",  # local | api
-    "whisper_model": "small",
+    "whisper_model": "auto",    # auto: Turbo on an NVIDIA card, Small on the processor
     "whisper_device": "auto",   # auto | cuda | cpu
     "whisper_vocab": "",        # names / nicknames / games — helps Whisper spell them right
     "language": "ru",
@@ -193,6 +193,7 @@ DEFAULT_SETTINGS = {
     },
     "cut": {"enabled": False, "min_pause": 0.7, "threshold": "auto", "threshold_db": -35},
     "fx": {"progress_bar": {"enabled": False, "color": "#FFFFFF", "height": 10, "position": "bottom"}},
+    "cover_image": True,        # save a .jpg cover next to every rendered clip
     "title_overlay": {
         "enabled": True,
         "source": "clip",       # video | clip | custom

@@ -87,7 +87,8 @@
       return { ok: true, source: { kind: 'clips', site: 'twitch', channel: 'streamer' }, candidates: c, picked: c.filter((_, i) => [0, 1, 2, 4, 8].includes(i)).map(x => x.id).slice(0, o.count || 5), engine: 'ai', note: 'Найдено 31, без повторов 12' };
     },
     autoclip_run: async () => 'j9', autoclip_history_clear: async () => true,
-    detect_cam: async () => ({ ok: true, cam: { x: 0.7344, y: 0.6481, w: 0.2547, h: 0.3241 } }),
+    ytdlp_info: async () => ({ version: '2026.11.23', updated: false }), ytdlp_update: async () => ({ ok: true, updated: false, message: 'Уже последняя версия' }), ytdlp_reset: async () => true,
+    detect_cam: async () => ({ ok: true, cam: { x: 0.7344, y: 0.6481, w: 0.2547, h: 0.3241 }, alts: [{ x: 0.02, y: 0.05, w: 0.24, h: 0.3 }] }),
     delete_projects: async (ids, project, clips, source) => ({ projects: project ? (ids || projects).length : 0, files: (clips ? 4 : 0) + (source ? (ids || projects).length : 0), freed_mb: 2350 }),
     face_ref_save: async () => ({ ok: true, path: 'C:\\face.png', url: M + 'th1.jpg' }),
     autoclip_pending: async () => window.__pend || (window.__pend = [

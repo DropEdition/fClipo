@@ -16,6 +16,9 @@ from urllib.parse import urlparse
 
 from . import ai
 from .util import data_dir, load_settings, log
+from . import ytdlp_update
+
+ytdlp_update.activate()  # a yt-dlp updated from Settings wins over the built-in one
 
 PERIODS = {"day": 1, "week": 7, "month": 30, "6m": 182, "year": 365, "all": None}
 _HIST = "autoclip_history.json"
@@ -117,6 +120,29 @@ def scan(url: str, period: str = "month", count: int = 10, min_len: float = 8, p
     if src["kind"] == "video":
         return {"source": src, "candidates": [], "picked": [], "engine": "video",
                 "note": "Одно видео: программа найдёт в нём лучшие моменты"}
+    # too few new clips for the period → widen it step by step (a quiet week rarely has 10 good clips)
+    order = list(PERIODS)
+    asked, widened = period, None
+    while True:
+        items, found = _collect(src, period, count, min_len, pr, cancel)
+        fresh = [x for x in items if not x["done"]]
+        if len(fresh) >= count or period == "all" or period not in order or (cancel is not None and cancel.is_set()):
+            break
+        period = order[order.index(period) + 1]
+        widened = period
+        pr(0.3, "Мало клипов — смотрю за период побольше")
+    names = {"day": "день", "week": "неделю", "month": "месяц", "6m": "6 месяцев", "year": "год", "all": "всё время"}
+    note = f"Найдено {found}, без повторов {len(items)}" + (f", новых {len(fresh)}" if len(fresh) != len(items) else "")
+    if widened:
+        note += f" · за {names.get(asked, asked)} было мало — добавлены клипы за {names.get(widened, widened)}"
+    pr(0.5, "ИИ выбирает лучшие")
+    picked, engine = _ai_pick(fresh, count, src)
+    return {"source": src, "candidates": items, "picked": picked, "engine": engine, "note": note, "period": period}
+
+
+def _collect(src: dict, period: str, count: int, min_len: float, pr, cancel):
+    """Clips / videos of the channel for one period: (deduplicated items, how many were found before dedup)."""
+    import yt_dlp
     days = PERIODS.get(period, 30)
     since = time.time() - days * 86400 if days else 0
     scan_n = int(min(300, max(60, count * 6)))
@@ -163,12 +189,7 @@ def scan(url: str, period: str = "month", count: int = 10, min_len: float = 8, p
     if src["kind"] == "clips":
         items.sort(key=lambda x: -x["views"])
     found = len(items)
-    items = _dedupe(items)
-    fresh = [x for x in items if not x["done"]]
-    note = f"Найдено {found}, без повторов {len(items)}" + (f", новых {len(fresh)}" if len(fresh) != len(items) else "")
-    pr(0.5, "ИИ выбирает лучшие")
-    picked, engine = _ai_pick(fresh, count, src)
-    return {"source": src, "candidates": items, "picked": picked, "engine": engine, "note": note}
+    return _dedupe(items), found
 
 
 def _ai_pick(items: list, count: int, src: dict):
